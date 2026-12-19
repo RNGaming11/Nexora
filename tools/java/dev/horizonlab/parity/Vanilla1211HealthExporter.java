@@ -8,8 +8,6 @@ import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -91,7 +89,7 @@ public final class Vanilla1211HealthExporter {
                 }
                 DamageType type = DamageType.DIRECT_CODEC
                     .parse(JsonOps.INSTANCE, JsonParser.parseString(json))
-                    .getOrThrow(error -> new IllegalStateException("Invalid damage type " + id + ": " + error));
+                    .getOrThrow();
                 if (decoded.putIfAbsent(id, type) != null) {
                     throw new IllegalStateException("Duplicate damage type resource: " + id);
                 }
