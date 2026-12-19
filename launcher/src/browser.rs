@@ -5,7 +5,8 @@
 //! Offered: Java mods (Fabric, NeoForge, Forge), whose content Nexora ports and whose jar is
 //! checked before install ([`java`]), modpacks (imported and ported), resource packs
 //! (`resourcepacks/`) and data packs (into a world, [`installed::install_datapack`]). Java code
-//! itself doesn't run in Nexora (docs/mods.md).
+//! isn't executed by the Rust game yet; imported jars are preserved for the compatibility design
+//! in docs/java-compatibility.md.
 pub mod curseforge;
 pub mod details;
 pub mod download;
