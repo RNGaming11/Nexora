@@ -27,6 +27,7 @@ on:
       - "tools/java/dev/horizonlab/parity/Vanilla1211MovementExporter.java"
       - "tools/java/dev/horizonlab/parity/Vanilla1211EntityTypesExporter.java"
       - "tools/java/dev/horizonlab/parity/Vanilla1211EntityAttributeExporter.java"
+      - "tools/java/dev/horizonlab/parity/Vanilla1211HealthExporter.java"
       - "tools/test_1_21_1_gameplay_facts.py"
       - "tools/test_1_21_1_entity_types.py"
       - "tools/test_1_21_1_runtime_resources.py"
