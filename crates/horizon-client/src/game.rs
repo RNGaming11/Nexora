@@ -16543,27 +16543,30 @@ fn load_core(
                 } else {
                     assets.reload(root)
                 }
-                .map_err(|e| e.to_string())?;
+                .map_err(|e| format!("render assets: {e}"))?;
                 let item_renderer = horizon_client::item_render::ItemRenderer::load_with_library(
                     root,
                     render.model_library.clone(),
                 )
-                .map_err(|e| e.to_string());
+                .map_err(|e| format!("item model resources: {e}"));
                 Ok((render, item_renderer))
             });
             let visibility = Step::spawn(scope, parallel, || {
-                models::load_visibility(root, registry).map_err(|e| e.to_string())
+                models::load_visibility(root, registry)
+                    .map_err(|e| format!("block face visibility resources: {e}"))
             });
             let biomes = Step::spawn(scope, parallel, || {
-                Biomes::load(root).map_err(|e| e.to_string())
+                Biomes::load(root).map_err(|e| format!("biome resources: {e}"))
             });
             let environment = Step::spawn(scope, parallel, || {
-                Environment::load(root).map_err(|e| e.to_string())
+                Environment::load(root).map_err(|e| format!("environment resources: {e}"))
             });
             let collision = Step::spawn(scope, parallel, || {
-                collisions::load(root, registry).map_err(|e| e.to_string())
+                collisions::load(root, registry)
+                    .map_err(|e| format!("block collision resources: {e}"))
             });
-            let gameplay = gameplay_tables(root, assets, parallel, progress);
+            let gameplay = gameplay_tables(root, assets, parallel, progress)
+                .map_err(|e| format!("gameplay resources: {e}"));
             (
                 render.join(),
                 gameplay,
@@ -16599,20 +16602,24 @@ fn gameplay_tables(
     parallel: bool,
     progress: &Progress,
 ) -> std::result::Result<GameplayTables, String> {
-    let behaviour_json: serde_json::Value = serde_json::from_reader(std::io::BufReader::new(
-        std::fs::File::open(root.join("block-behaviours.json")).map_err(|e| e.to_string())?,
-    ))
-    .map_err(|e| e.to_string())?;
+    let behaviour_path = root.join("block-behaviours.json");
+    let behaviour_file = std::fs::File::open(&behaviour_path)
+        .map_err(|e| format!("{}: {e}", behaviour_path.display()))?;
+    let behaviour_json: serde_json::Value =
+        serde_json::from_reader(std::io::BufReader::new(behaviour_file))
+            .map_err(|e| format!("{}: {e}", behaviour_path.display()))?;
     let (facts, gameplay_projection) =
         BlockFacts::load_with_projection(root, assets.registry, &behaviour_json)
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| format!("block facts and behaviour tables: {e}"))?;
     progress.set(2);
     let (light, motion) = std::thread::scope(|scope| {
         let light = Step::spawn(scope, parallel, || {
-            LightTables::load(root, assets.registry, &facts).map_err(|e| e.to_string())
+            LightTables::load(root, assets.registry, &facts)
+                .map_err(|e| format!("block light tables: {e}"))
         });
         let motion =
-            MotionResources::load_with_facts(root, assets, &facts).map_err(|e| e.to_string());
+            MotionResources::load_with_facts(root, assets, &facts)
+                .map_err(|e| format!("movement, health and landing resources: {e}"));
         (light.join(), motion)
     });
     Ok(GameplayTables {
