@@ -382,7 +382,7 @@ impl Launcher {
             }));
         }
         let port_label = if p.indexed_resources == 0 {
-            trf("Port {count} more supported mods", &[("count", &p.portable.to_string())])
+            trf("Port {count} supported mods", &[("count", &p.portable.to_string())])
         } else if p.portable == 0 {
             format!("Get {} resource packs", p.indexed_resources)
         } else {
