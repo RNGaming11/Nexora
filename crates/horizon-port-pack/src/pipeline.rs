@@ -49,9 +49,10 @@ fn preserve_local_mod_jars(
         if !safe_name {
             return Err(format!("{}: unsafe mod jar filename {name:?}", file.path));
         }
-        let metadata = fs::symlink_metadata(&source)
-            .map_err(|e| format!("{}: {e}", source.display()))?;
-        if !metadata.file_type().is_file() {
+        // Follow a launcher-managed link to its cached JAR, but never read a directory,
+        // device or other non-file target.
+        let metadata = fs::metadata(&source).map_err(|e| format!("{}: {e}", source.display()))?;
+        if !metadata.is_file() {
             return Err(format!("{}: mod jar is not a regular file", source.display()));
         }
         if metadata.len() > 512 << 20 {
