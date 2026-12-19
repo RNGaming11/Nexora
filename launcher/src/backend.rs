@@ -1579,86 +1579,154 @@ pub fn download_version_for_owner(
     Ok(dir)
 }
 
-/// The command that starts a Java instance's Minecraft, for an account that owns the game: its
-/// version downloaded from Mojang the first time (then it starts offline too), the Java it needs
-/// (the instance's own, else one found here, else Mojang's, downloaded), and the game in the
-/// instance's folder. The caller wraps it (`launch::wrap`) and never logs it: it holds the token.
-/// A Java instance's game, ready to start; `server` (`host[:port]`) is joined once it has.
-pub fn java_game(
-    instance: &crate::instances::Instance,
+/// Starts a locally installed Java instance without signing in or fetching game files.
+/// The caller must pass the exact installed version profile and its local game-file root. This
+/// is used for the Java fallback of imported Modrinth instances and for ordinary Java instances.
+pub fn java_game_local(
+    minecraft_dir: &Path,
+    game_dir: &Path,
+    version_id: &str,
+    name: &str,
+    java_home: Option<&Path>,
+    memory_mb: u32,
+    jvm_args: &[String],
     server: Option<&str>,
-    log: &dyn Fn(String),
 ) -> Result<Command, String> {
-    let game = instance.java.as_ref().ok_or_else(|| {
-        format!(
-            "{} plays Nexora, not Minecraft: Java Edition",
-            instance.name
-        )
-    })?;
-    let player = account::java_player()?;
-    let minecraft = data_dir().join("minecraft");
-    let id = mojang::relative(&game.minecraft)?;
-    let natives = minecraft.join("natives").join(&id);
-    // Each version and loader profile is fetched once; it then starts offline too.
-    let downloaded = |id: &str| -> Result<PathBuf, String> {
-        Ok(minecraft
-            .join("versions")
-            .join(mojang::relative(id)?)
-            .join(".downloaded"))
-    };
-    let marker = downloaded(&game.minecraft)?;
-    if !marker.is_file() {
-        let listed = crate::minecraft_versions::load()?;
-        let version = listed.find(&game.minecraft)?;
-        download_version_for_owner(&version.id, &version.sha1, log)?;
-        fs::write(&marker, "").map_err(|e| format!("{}: {e}", marker.display()))?;
+    if version_id.is_empty()
+        || !version_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'))
+    {
+        return Err(format!("Invalid local Minecraft version profile id: {version_id:?}"));
     }
-    let mut start = game.minecraft.clone();
-    if let Some(loader) = &game.loader {
-        start = loader.kind.profile_id(&loader.version, &game.minecraft);
-        let marker = downloaded(&start)?;
-        if !marker.is_file() {
-            start = crate::loaders::install(loader, &game.minecraft, &minecraft, &get_bytes, log)?;
-            fs::write(downloaded(&start)?, "").map_err(|e| e.to_string())?;
-        }
-    }
-    let file = minecraft
+    let version_file = minecraft_dir
         .join("versions")
-        .join(mojang::relative(&start)?)
-        .join(format!("{start}.json"));
-    let version = crate::java_launch::resolve(crate::java_launch::read(&file)?, &minecraft)?;
+        .join(version_id)
+        .join(format!("{version_id}.json"));
+    if !version_file.is_file() {
+        return Err(format!(
+            "Local version profile {version_id} is missing: {}. Open this instance once in Modrinth App so it installs the game and loader files, then retry. Nexora will not download Minecraft files.",
+            version_file.display()
+        ));
+    }
+    let version = crate::java_launch::resolve(crate::java_launch::read(&version_file)?, minecraft_dir)?;
+    let os = crate::java_launch::os_name();
+    let classpath = crate::java_launch::classpath(&version, minecraft_dir, os)?;
+    let missing: Vec<_> = classpath.iter().filter(|path| !path.is_file()).collect();
+    if !missing.is_empty() {
+        let examples = missing
+            .iter()
+            .take(3)
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(format!(
+            "This local Java instance is incomplete ({} of its game or loader files are missing: {examples}). Open it once in Modrinth App and let it finish preparing before starting it here. Nexora will not download Minecraft or loader files.",
+            missing.len()
+        ));
+    }
+    if !game_dir.is_dir() {
+        return Err(format!(
+            "The original Java instance folder is missing: {}",
+            game_dir.display()
+        ));
+    }
+    let asset_id = version["assetIndex"]["id"].as_str().unwrap_or("legacy");
+    let asset_index = minecraft_dir
+        .join("assets")
+        .join("indexes")
+        .join(format!("{asset_id}.json"));
+    if !asset_index.is_file() {
+        return Err(format!(
+            "The local asset index is missing: {}. Open this instance once in Modrinth App so its assets are installed.",
+            asset_index.display()
+        ));
+    }
+
     let need = crate::java::Need::of(&version);
-    let found = crate::java::pick(
-        &need,
-        game.home.as_deref(),
-        &crate::java::mojang_runtimes(&crate::java::runtimes_dir()),
-        &crate::java::installed(),
-    )?;
-    let runtime = match found {
-        Some(runtime) => runtime,
-        None => {
-            log(format!("Downloading Java {} from Mojang", need.major));
-            crate::java::install(&need, log)?
+    let mut local_runtimes = Vec::new();
+    let mut runtime_roots = vec![
+        minecraft_dir.join("runtime"),
+        game_dir.join("runtime"),
+        game_dir.join("java"),
+    ];
+    for ancestor in game_dir.ancestors().take(5) {
+        runtime_roots.extend([
+            ancestor.join("runtime"),
+            ancestor.join("java"),
+            ancestor.join("meta").join("runtime"),
+            ancestor.join("meta").join("java"),
+        ]);
+    }
+    for root in runtime_roots {
+        for runtime in crate::java::mojang_runtimes(&root) {
+            if !local_runtimes.iter().any(|found: &crate::java::Runtime| found.home == runtime.home) {
+                local_runtimes.push(runtime);
+            }
         }
+    }
+    let installed = crate::java::installed();
+    let runtime = crate::java::pick(&need, java_home, &local_runtimes, &installed)?
+        .ok_or_else(|| format!(
+            "This instance needs Java {}, but no matching Java runtime is installed locally. Open it once in Modrinth App so it installs its Java runtime, or install Java {} yourself. Nexora will not download Java.",
+            need.major, need.major
+        ))?;
+
+    let safe_name = if crate::account::valid_offline_name(name) {
+        name
+    } else {
+        "Player"
     };
-    let jvm_args: Vec<String> = game.jvm_args.split_whitespace().map(String::from).collect();
-    fs::create_dir_all(&instance.home).map_err(|e| format!("{}: {e}", instance.home.display()))?;
+    let player = crate::java_launch::offline_player(safe_name);
+    let native_dir = minecraft_dir
+        .join("natives")
+        .join(version_id);
+    fs::create_dir_all(game_dir).map_err(|e| format!("{}: {e}", game_dir.display()))?;
     crate::java_launch::command(
         &version,
         &crate::java_launch::Launch {
-            minecraft: &minecraft,
-            game_dir: &instance.home,
-            natives: &natives,
+            minecraft: minecraft_dir,
+            game_dir,
+            natives: &native_dir,
             java: &runtime.java(),
-            memory_mb: game
-                .memory_mb
-                .unwrap_or(crate::instances::DEFAULT_MEMORY_MB),
-            jvm_args: &jvm_args,
+            memory_mb,
+            jvm_args,
             player: &player,
-            os: crate::java_launch::os_name(),
-            window: game.window,
+            os,
+            window: None,
             server,
         },
+    )
+}
+
+/// Starts a regular Java instance from the player's existing Minecraft folder. No owner check,
+/// Microsoft request, Mojang download or loader installation is performed.
+pub fn java_game(
+    instance: &crate::instances::Instance,
+    server: Option<&str>,
+    _log: &dyn Fn(String),
+) -> Result<Command, String> {
+    let game = instance.java.as_ref().ok_or_else(|| {
+        format!("{} is a Rust instance, not a Java instance", instance.name)
+    })?;
+    let minecraft_dir = Settings::load()
+        .minecraft_dir
+        .or_else(default_minecraft_dir)
+        .ok_or("Choose the folder containing your local Minecraft installation in Settings")?;
+    let version_id = game.loader.as_ref().map_or_else(
+        || game.minecraft.clone(),
+        |loader| loader.kind.profile_id(&loader.version, &game.minecraft),
+    );
+    let jvm_args: Vec<String> = game.jvm_args.split_whitespace().map(String::from).collect();
+    java_game_local(
+        &minecraft_dir,
+        &instance.home,
+        &version_id,
+        "Player",
+        game.home.as_deref(),
+        game.memory_mb.unwrap_or(crate::instances::DEFAULT_MEMORY_MB),
+        &jvm_args,
+        server,
     )
 }
 
