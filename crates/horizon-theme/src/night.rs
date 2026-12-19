@@ -1,7 +1,6 @@
-//! The launcher's night look ("Night" in `docs/design-system.md`): a pixel night sky that turns to
-//! a sunset at the bottom, plates over it only where text needs them, one blue for the main
-//! action, focus and progress, and Bricolage Grotesque (SIL OFL 1.1, `fonts/OFL-BricolageGrotesque.txt`).
-//! Light players get the same look at dawn ([`DAWN`]). The game's menus don't use it.
+//! Nexora's launcher appearance: charcoal surfaces, softly outlined cards, a violet action and
+//! focus colour, and Geist typography. The light appearance uses the same surfaces in neutral
+//! grey ([`DAWN`]). The game's menus don't use this palette.
 use crate::{step, Blocks, Step, Web};
 
 /// The UI family (optical size 14: Regular, Medium, SemiBold, Bold) and the display family
@@ -44,7 +43,7 @@ pub const UNCARDED_STOPS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Night {
-    /// The sky from the top of the window to the horizon, drawn in bands.
+    /// Backdrop stops retained for palette-based contrast checks and legacy previews.
     pub sky: [u32; 6],
     /// Behind everything before the sky is drawn, and the sidebar.
     pub page: u32,
@@ -96,7 +95,7 @@ pub const NIGHT: Night = Night {
     dark: true,
 };
 
-/// The light appearance: the same sky at dawn, pale blue to peach, with the night's violet.
+/// The light appearance: neutral grey surfaces with the same violet accent.
 pub const DAWN: Night = Night {
     sky: [0xf3f4f8, 0xf3f4f8, 0xf3f4f8, 0xf3f4f8, 0xf3f4f8, 0xf3f4f8],
     page: 0xf3f4f8,
