@@ -9,10 +9,8 @@ impl Launcher {
     pub(super) fn who_plays(&self) -> (String, &'static str) {
         match self.accounts.player() {
             Player::Microsoft(_) => (
-                self.accounts
-                    .selected()
-                    .map_or_else(String::new, |a| a.name.clone()),
-                tr("Microsoft account"),
+                self.offline_name.clone().unwrap_or_else(|| "Player".into()),
+                tr("Offline"),
             ),
             Player::Offline(name) => (name, tr("Offline")),
             Player::GameName => (
@@ -38,9 +36,9 @@ impl Launcher {
         match done {
             Ok(()) => {
                 self.accounts = accounts;
-                self.sign_in_state = None;
+                self.client_error = None;
             }
-            Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
+            Err(e) => self.client_error = Some(e),
         }
         self.account_menu = false;
     }
@@ -145,7 +143,7 @@ impl Launcher {
             return;
         }
         self.play_as(Player::Offline(name));
-        if !matches!(self.sign_in_state, Some(SignInState::Done(Err(_)))) {
+        if self.client_error.is_none() {
             self.servers.text(Field::OfflineName).set(String::new());
         }
     }
@@ -240,7 +238,7 @@ impl Launcher {
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                             match instances::new_player_name() {
                                 Ok(name) => this.offline_name = Some(name),
-                                Err(e) => this.sign_in_state = Some(SignInState::Done(Err(e))),
+                                Err(e) => this.client_error = Some(e),
                             }
                             cx.notify();
                         }))
