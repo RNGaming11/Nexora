@@ -310,7 +310,7 @@ impl Launcher {
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(section_title("Scan a modrinth instance", "archive", &t))
+            .child(section_title("Scan a Modrinth instance", "archive", &t))
             .child(actions);
 
         let detected = modpacks::modrinth_profiles();
@@ -483,7 +483,7 @@ impl Launcher {
                     .justify_between()
                     .child(
                         caps(tr(if self.pack_busy {
-                            "Converting"
+                            "Scanning / porting"
                         } else if self.pack_error.is_some() {
                             "Failed"
                         } else {
@@ -690,12 +690,7 @@ impl Launcher {
         }
         buttons = buttons.child(port).child(from).child(remove);
         let mut notes = vec![trf(
-            "Nexora inspects every installed mod and ports only features the Rust engine supports. \
-             The Rust button starts the converted profile. The Java button starts the untouched \
-             original Modrinth instance with its full original Java mod list. These are two separate \
-             launch paths: Java mods are not loaded inside the Rust engine. All files stay on this \
-             computer; Nexora does not sign in to Microsoft or download Minecraft game files. \
-             Converted files and reports live in {folder}.",
+            "Scanning creates a separate Nexora profile and a per-mod compatibility report. Use Port to carry supported content into Rust. Play Rust starts this profile with only content already carried over; Play Java starts the untouched original Modrinth instance with its full Java mod list. These are separate launch paths: Java mods are not loaded inside the Rust engine. Nexora does not sign into Microsoft or download Minecraft client files. Converted files and reports live in {folder}.",
             &[("folder", &short(&p.work))],
         )];
         notes.push(format!(
