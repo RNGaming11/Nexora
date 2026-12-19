@@ -1712,10 +1712,10 @@ fn segments<T: Copy + PartialEq + 'static>(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PlayPress {
     Play,
-    /// Not prepared, for an account that owns the game: prepare it (from the player's install,
-    /// else downloaded from Mojang for that account), then play, as the official launcher does.
+    /// Not prepared: prepare from a local install in offline mode, otherwise use the owner's
+    /// normal install-or-download path, then play.
     PrepareThenPlay,
-    /// Not prepared and no owner (signing in comes first), or busy preparing or playing.
+    /// Not prepared without an owner or offline mode, or busy preparing or playing.
     Nothing,
 }
 
@@ -3488,7 +3488,7 @@ impl Launcher {
             Some(
                 div()
                     .child(tr(
-                        "Uses local Minecraft files and an offline player name, without creating an authenticated session. Online-mode servers and Mojang game downloads still require Microsoft sign-in.",
+                        "Uses your installed Minecraft client files and an offline player name, without creating an authenticated session. Online-mode servers and Mojang client downloads still require Microsoft sign-in.",
                     ))
                     .into_any_element(),
             ),
