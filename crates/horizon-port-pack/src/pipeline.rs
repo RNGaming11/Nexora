@@ -509,11 +509,13 @@ mod tests {
                 inventory::Record {
                     key: "client".into(),
                     path: "mods/client.jar".into(),
+                    client: "required".into(),
                     ..Default::default()
                 },
                 inventory::Record {
                     key: "server".into(),
                     path: "mods/server.jar".into(),
+                    client: "unsupported".into(),
                     ..Default::default()
                 },
             ],
