@@ -443,7 +443,9 @@ impl Launcher {
                         text(theme::CAPTION)
                             .text_color(t.muted)
                             .child(
-                                "Create a separate native Rust profile from a .mrpack,                                  CurseForge pack or installed Java instance. Supported content                                  is converted; Java code mods need native Rust ports.",
+                                                                "Create a separate native Rust profile from a .mrpack, \
+                                 CurseForge pack or installed Java instance. Supported content \
+                                 is converted; Java code mods need native Rust ports.",
                             ),
                     ),
             );
