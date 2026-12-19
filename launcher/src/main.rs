@@ -226,7 +226,6 @@ struct Launcher {
     root_focus: FocusHandle,
     /// Local player names (no Microsoft account is used by this desktop launcher).
     accounts: Accounts,
-    /// Play was refused (or Home's Sign in pressed): the owner gate's screen is open.
     /// Clicks on the sidebar's launcher version, and whether they revealed the developer options
     /// (`dev_options`) for this run.
     dev_clicks: u8,
@@ -1081,8 +1080,7 @@ impl Launcher {
         });
     }
 
-    /// Prepares the selected version, its Minecraft files from the player's install or, for an
-    /// owner who asks, from Mojang.
+    /// Prepares the selected Rust version using only Minecraft files already installed locally.
     fn prepare(&mut self, from: backend::MinecraftFrom) {
         let Some(tag) = self.selected().cloned() else {
             return;
@@ -1226,7 +1224,7 @@ impl Launcher {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             backend::complete_assets(&tag);
-            let _ = tx.send(Msg::Session);
+            let _ = tx.send(Msg::ClientReady);
         });
     }
 
@@ -1638,15 +1636,13 @@ fn segments<T: Copy + PartialEq + 'static>(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PlayPress {
     Play,
-    /// Not prepared: prepare from a local install in offline mode, otherwise use the owner's
-    /// normal install-or-download path, then play.
+    /// Not prepared: prepare from the player's existing local Minecraft install, then play.
     PrepareThenPlay,
-    /// Not prepared without an owner or offline mode, or busy preparing or playing.
+    /// Not prepared while local-only play is disabled, or busy preparing or playing.
     Nothing,
 }
 
-/// `owner`: whether an account here owns the game, by the keychain (`Launcher::owner`).
-/// `offline`: the player explicitly allowed local single-player without an account session.
+/// Local-only: `offline` is always true in the desktop launcher; no account owner is checked.
 fn play_press(prepared: bool, owner: Option<bool>, offline: bool, busy: bool) -> PlayPress {
     match (prepared, owner, offline, busy) {
         (_, _, _, true) => PlayPress::Nothing,
