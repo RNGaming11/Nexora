@@ -34,11 +34,67 @@ impl Launcher {
         }
         self.pack_busy = true;
         self.pack_log.clear();
+        self.pack_stage = "Starting conversion".into();
+        self.pack_progress = 0.02;
         self.pack_error = None;
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let lines = tx.clone();
+            let mut progress = 0.02_f32;
+            let mut stage = "Reading source profile".to_string();
+            let mut jars_started = false;
+            let mut reports = 0_usize;
             let log = move |line: String| {
+                if let Some((done, total)) = line
+                    .split_whitespace()
+                    .next()
+                    .and_then(|token| token.split_once('/'))
+                    .and_then(|(done, total)| {
+                        Some((done.parse::<usize>().ok()?, total.parse::<usize>().ok()?))
+                    })
+                    .filter(|(done, total)| *total > 0 && *done <= *total)
+                {
+                    stage = format!("Getting supported mod files ({done}/{total})");
+                    progress = 0.32 + 0.36 * (done as f32 / total as f32);
+                } else if line.starts_with("Importing ") {
+                    stage = "Importing source profile".into();
+                    progress = progress.max(0.06);
+                } else if line.starts_with("Copied player data:") {
+                    stage = "Copying worlds and player settings".into();
+                    progress = progress.max(0.14);
+                } else if line.contains("files,") && line.contains("jars read") {
+                    if jars_started {
+                        stage = "Inspecting downloaded mod files".into();
+                        progress = progress.max(0.73);
+                    } else {
+                        stage = "Analysing modpack contents".into();
+                        progress = progress.max(0.22);
+                    }
+                } else if line.starts_with("jars: ") {
+                    jars_started = true;
+                    stage = "Preparing Rust content".into();
+                    progress = progress.max(0.70);
+                } else if line.starts_with("oracle facts:") {
+                    stage = "Building Rust content".into();
+                    progress = progress.max(0.80);
+                } else if jars_started
+                    && (line.contains("recipes upgraded")
+                        || line.contains("loot tables upgraded")
+                        || line.contains("item definitions added"))
+                {
+                    stage = "Converting supported mod content".into();
+                    progress = (progress + 0.02).min(0.94);
+                } else if line.contains(" files: {") {
+                    reports += 1;
+                    if jars_started || reports > 1 {
+                        stage = "Writing final coverage report".into();
+                        progress = progress.max(0.98);
+                    } else {
+                        stage = "Preparing conversion report".into();
+                        progress = progress.max(0.30);
+                    }
+                }
+                let _ = lines.send(Msg::PackProgress(stage.clone(), progress));
                 let _ = lines.send(Msg::PackLine(line));
             };
             let result = job(&log);
@@ -51,6 +107,12 @@ impl Launcher {
         self.pack_busy = false;
         match result {
             Ok(pack) => {
+                self.pack_stage = if pack.can_play() {
+                    "Rust profile ready".into()
+                } else {
+                    "Import finished; no supported Rust content was found".into()
+                };
+                self.pack_progress = 1.0;
                 self.mods.report_list.reset();
                 self.pack_open = Some(pack.slug.clone());
                 self.packs.retain(|p| p.slug != pack.slug);
@@ -59,7 +121,10 @@ impl Launcher {
                 // A port is an instance in the sidebar as soon as its work folder exists.
                 self.reload_instances();
             }
-            Err(e) => self.pack_error = Some(e),
+            Err(e) => {
+                self.pack_stage = "Conversion failed".into();
+                self.pack_error = Some(e);
+            },
         }
     }
 
@@ -191,7 +256,7 @@ impl Launcher {
             .child(pick("create-rust-from-pack", "From a modpack file…", false))
             .child(pick("create-rust-from-instance", "Browse for an instance folder…", true))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(tr(
-                "Nexora checks the default Modrinth App profiles automatically. You can also choose a Modrinth, Prism, MultiMC or other installed instance folder, or import a .mrpack / CurseForge .zip. The original Java profile is never changed. Nexora makes a separate Rust profile with supported content and copies your worlds and player settings. Java code mods need native Rust ports; the coverage report shows what carries over.",
+                "Nexora checks the default Modrinth App profiles automatically. You can also choose a Modrinth, Prism, MultiMC or other installed instance folder, or import a .mrpack / CurseForge .zip. This creates a separate Rust profile inside Nexora; the original profile remains Java and Modrinth will still launch Java. To play the converted profile, select it in Nexora's Instances sidebar and press Play. Modrinth App cannot launch Nexora's native Rust client. Worlds and player settings are copied; supported content is ported, while Java code mods need native Rust ports. The coverage report shows what carries over.",
             )));
         let mut page = div()
             .flex()
@@ -361,11 +426,41 @@ impl Launcher {
         plate(t)
             .flex()
             .flex_col()
-            .gap(px(4.))
+            .gap(px(8.))
             .p(px(16.))
             .child(
-                caps(tr(if self.pack_busy { "Working" } else { "Done" }))
-                    .text_color(if self.pack_busy { t.accent } else { t.muted }),
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        caps(tr(if self.pack_busy {
+                            "Converting"
+                        } else if self.pack_error.is_some() {
+                            "Failed"
+                        } else {
+                            "Done"
+                        }))
+                        .text_color(if self.pack_busy { t.accent } else { t.muted }),
+                    )
+                    .child(
+                        caps(format!("{:.0}%", self.pack_progress * 100.))
+                            .text_color(t.muted),
+                    ),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .flex()
+                    .child(progress_bar(
+                        Some((0.02, self.pack_progress.max(0.02))),
+                        t,
+                    )),
+            )
+            .child(
+                text(theme::CAPTION)
+                    .text_color(t.muted)
+                    .child(self.pack_stage.clone()),
             )
             .children(self.pack_log.iter().skip(start).map(|line| {
                 text(theme::CAPTION)
