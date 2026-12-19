@@ -3146,8 +3146,8 @@ pub enum Msg {
     LauncherUpdated(Result<(), String>),
     /// `reuse_prepared_everywhere` prepared these versions.
     Reused(Vec<(String, String)>),
-    /// The Rust client starts locally without an account or authenticated session.
-    Session,
+    /// Local resources are ready; the Rust client can now be started without a session.
+    ClientReady,
     /// A modpack step's line (`modpacks`).
     PackLine(String),
     /// The current step and fraction of a modpack conversion or port.
