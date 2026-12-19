@@ -33,7 +33,11 @@ pub struct HealthResources {
 impl HealthResources {
     pub fn load(root: &Path) -> Result<Self> {
         let read = |name: &str| -> Result<serde_json::Value> {
-            Ok(serde_json::from_slice(&fs::read(root.join(name))?)?)
+            let path = root.join(name);
+            let bytes = fs::read(&path)
+                .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", path.display())))?;
+            serde_json::from_slice(&bytes)
+                .map_err(|error| io::Error::other(format!("{}: {error}", path.display())).into())
         };
         let ids = read("player-float-ids.json")?;
         let id = |name: &str| -> Result<u8> {
