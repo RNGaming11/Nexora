@@ -116,6 +116,11 @@ jobs:
           }
           cargo run -p horizon-client-render --example validate_1_21_1_resources --features minecraft-1-21-1 -- $runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run protocol-767 packet codec tests
+        shell: pwsh
+        run: |
+          cargo test -p horizon-protocol --features minecraft-1-21-1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build the protocol-767 native client
         shell: pwsh
         run: |
