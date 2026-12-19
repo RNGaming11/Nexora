@@ -19,6 +19,7 @@ on:
       - "tools/export_1_21_1_entity_types.py"
       - "tools/export_1_21_1_entity_attributes.py"
       - "tools/export_1_21_1_health.py"
+      - "tools/test_1_21_1_health.py"
       - "tools/export_1_21_1_collision.py"
       - "tools/export_1_21_1_movement.py"
       - "tools/test_1_21_1_entity_attributes.py"
@@ -77,7 +78,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Test official ProGuard jar remapper
-        run: python -m unittest tools.test_remap_proguard_jar tools.test_1_21_1_heightmap_predicates tools.test_1_21_1_gameplay_facts tools.test_1_21_1_entity_types tools.test_1_21_1_entity_attributes tools.test_1_21_1_runtime_resources
+        run: python -m unittest tools.test_remap_proguard_jar tools.test_1_21_1_heightmap_predicates tools.test_1_21_1_gameplay_facts tools.test_1_21_1_entity_types tools.test_1_21_1_entity_attributes tools.test_1_21_1_runtime_resources tools.test_1_21_1_health
       - name: Prepare official 1.21.1 artifacts and mapped inventories
         run: python tools/prepare_1_21_1.py --jobs 4
       - name: Generate an independent packet inventory
