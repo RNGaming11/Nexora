@@ -215,12 +215,7 @@ impl Launcher {
                 play = play.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.picker_open = false;
                     this.play_when_prepared = this.selected().cloned();
-                    let from = if this.settings.dev_offline {
-                        backend::MinecraftFrom::LocalOnly
-                    } else {
-                        backend::MinecraftFrom::Install
-                    };
-                    this.prepare(from);
+                    this.prepare(backend::MinecraftFrom::LocalOnly);
                     cx.notify();
                 }))
             }
