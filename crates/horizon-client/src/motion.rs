@@ -118,13 +118,27 @@ impl MotionResources {
         assets: &Assets,
         facts: &crate::blocks::BlockFacts,
     ) -> Result<Self> {
-        let attributes = Arc::new(Catalog::from_json(&serde_json::from_slice(&fs::read(
-            root.join("attributes.json"),
-        )?)?)?);
-        let file = BlockTableFile::open(&root.join("movement-properties.nbt"), assets.registry)?;
+        let attributes_path = root.join("attributes.json");
+        let attributes_bytes = fs::read(&attributes_path).map_err(|error| {
+            io::Error::new(error.kind(), format!("{}: {error}", attributes_path.display()))
+        })?;
+        let attributes_json = serde_json::from_slice(&attributes_bytes).map_err(|error| {
+            io::Error::other(format!("{}: {error}", attributes_path.display()))
+        })?;
+        let attributes = Arc::new(Catalog::from_json(&attributes_json)?);
+
+        let movement_path = root.join("movement-properties.nbt");
+        let file = BlockTableFile::open(&movement_path, assets.registry)?;
         let properties = MovementProperties::from_table(file.table("movement")?)?;
+
+        let tags_path = root.join("block-tags.json");
+        let tags_bytes = fs::read(&tags_path).map_err(|error| {
+            io::Error::new(error.kind(), format!("{}: {error}", tags_path.display()))
+        })?;
         let bundle: BTreeMap<String, String> =
-            serde_json::from_slice(&fs::read(root.join("block-tags.json"))?)?;
+            serde_json::from_slice(&tags_bytes).map_err(|error| {
+                io::Error::other(format!("{}: {error}", tags_path.display()))
+            })?;
         let mut definitions = TagDefinitions::default();
         for (name, text) in bundle {
             definitions.apply_json(&name, "vanilla", &text)?;
