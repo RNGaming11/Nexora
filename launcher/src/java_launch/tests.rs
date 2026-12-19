@@ -23,6 +23,7 @@ fn player() -> Player {
         uuid: "069a79f444e94726a5befca90e38aaf5".into(),
         token: "mc-token".into(),
         xuid: "2535400000000000".into(),
+        user_type: "msa".into(),
     }
 }
 
@@ -208,6 +209,14 @@ fn an_old_version_gets_its_natives_and_assets_by_name() {
     let cp = &a[at("-cp") + 1];
     assert!(cp.ends_with("1.8.9.jar") && !cp.contains("natives"), "{cp}");
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn offline_identity_matches_vanilla_uuid_and_uses_legacy_auth() {
+    let player = offline_player("Notch");
+    assert_eq!(player.uuid, "b50ad385-829d-3141-a216-7e7d7539ba7f");
+    assert_eq!(player.token, "0");
+    assert_eq!(player.user_type, "legacy");
 }
 
 #[test]
