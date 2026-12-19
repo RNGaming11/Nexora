@@ -252,8 +252,38 @@ pub fn load(work: &Path) -> Result<Imported, String> {
     })
 }
 
+/// Local Java profile candidates for an installed instance. This never downloads files.
+pub fn java_fallback_options(work: &Path) -> Result<Vec<horizon_port_pack::import::InstalledGame>, String> {
+    let pack: Pack = pipeline::read_json(&work.join("pack.json"))?;
+    if let Some(installed) = pack.installed {
+        return Ok(vec![installed]);
+    }
+    let source = pack.source_instance.ok_or_else(|| {
+        "This import has no original installed instance folder. Browse for the installed Modrinth instance instead of an archive.".to_string()
+    })?;
+    horizon_port_pack::import::installed_java_profiles(
+        &source,
+        &pack.minecraft,
+        &pack.loader,
+    )
+}
+
+/// Resolve a player's explicit local Java profile choice and verify its version JSON exists.
+pub fn java_fallback_profile(
+    work: &Path,
+    version_id: &str,
+) -> Result<horizon_port_pack::import::InstalledGame, String> {
+    let options = java_fallback_options(work)?;
+    options
+        .into_iter()
+        .find(|profile| profile.version_id == version_id)
+        .ok_or_else(|| format!(
+            "The selected Java profile {version_id:?} is not an installed profile for this instance."
+        ))
+}
+
 /// The original installed Java profile behind a Rust-converted pack. Returned only when
-/// the exact local loader profile JSON is still present; no game files are fetched.
+/// an exact local loader profile is identified or explicitly selected; no game files are fetched.
 pub fn java_fallback(work: &Path) -> Result<horizon_port_pack::import::InstalledGame, String> {
     let pack: Pack = pipeline::read_json(&work.join("pack.json"))?;
     let source = pack.installed.ok_or_else(|| {
