@@ -44,6 +44,13 @@ on:
       - "crates/horizon-client-render/src/assets.rs"
       - "ports/1.21.1/recipe-serializers.json"
       - "ports/1.21.1/data-component-ids.json"
+      - "tools/test_1_21_1_client_server.py"
+      - "crates/horizon-client/src/net.rs"
+      - "crates/horizon-client/src/game/net_harness.rs"
+      - "crates/horizon-protocol/src/packets/v1_21_1.rs"
+      - "ports/1.21.1/packet_ids.rs"
+      - "ports/1.21.1/version.rs"
+      - "crates/horizon-core/src/version.rs"
 
 permissions:
   contents: read
@@ -108,6 +115,16 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Runtime JSON differs from independently generated output: $($check.Source)" }
           }
           cargo run -p horizon-client-render --example validate_1_21_1_resources --features minecraft-1-21-1 -- $runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build the protocol-767 native client
+        shell: pwsh
+        run: |
+          cargo build --release -p horizon-client --features minecraft-1-21-1 --bin horizon-client-1-21-1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Join a vanilla Minecraft 1.21.1 server with the Rust client
+        shell: pwsh
+        run: |
+          python tools/test_1_21_1_client_server.py --versions $env:HORIZON_VERSIONS
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/setup-java@v4
         with:
