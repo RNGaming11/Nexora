@@ -108,14 +108,13 @@ impl Launcher {
         self.pack_busy = false;
         match result {
             Ok(pack) => {
-                self.pack_stage = if pack.can_play() {
-                    "Rust profile ready".into()
-                } else if pack.retained_java_mods > 0 {
-                    "Java mods preserved; no supported Rust content is ready yet".into()
-                } else if pack.java_mod_files > 0 {
-                    "Java mod files listed; some originals could not be retained".into()
+                self.pack_stage = if pack.java_mod_files > 0 {
+                    format!(
+                        "Rust profile ready; {}/{} Java mod JARs retained but not loaded",
+                        pack.retained_java_mods, pack.java_mod_files
+                    )
                 } else {
-                    "Import finished; no supported Rust content was found".into()
+                    "Rust profile ready".into()
                 };
                 self.pack_progress = 1.0;
                 self.mods.report_list.reset();
@@ -505,11 +504,20 @@ impl Launcher {
         // Prepared, nothing preparing or running (`play_pack` checks the same).
         let can_play = self.can_start_selected();
         let mut buttons = div().flex().flex_wrap().items_center().gap(px(8.));
-        let play_label = if p.mods.is_empty() {
-            tr("Play").to_string()
+        let play_label = if p.java_mod_files > 0 {
+            if p.mods.is_empty() {
+                tr("Play Rust (Java mods inactive)").to_string()
+            } else {
+                format!(
+                    "Play Rust with {} native mods (Java mods inactive)",
+                    p.mods.len()
+                )
+            }
+        } else if p.mods.is_empty() {
+            tr("Play Rust").to_string()
         } else {
             trf(
-                "Play with {count} mods",
+                "Play with {count} Rust mods",
                 &[("count", &p.mods.len().to_string())],
             )
         };
@@ -527,14 +535,11 @@ impl Launcher {
         if p.portable > 0 {
             actions.push(format!("port {} Rust mods", p.portable));
         }
-        if p.java_mod_files > 0 {
-            actions.push(format!("keep {} Java mods", p.java_mod_files));
-        }
         if p.indexed_resources > 0 {
             actions.push(format!("get {} resource packs", p.indexed_resources));
         }
         let port_label = if actions.is_empty() {
-            tr("Prepare profile").to_string()
+            tr("No Rust-compatible content to port").to_string()
         } else {
             actions.join(" + ")
         };
@@ -548,7 +553,7 @@ impl Launcher {
                 this.port_pack(false, cx);
                 cx.notify();
             }));
-            if p.portable == 0 && p.java_mod_files == 0 {
+            if p.portable == 0 {
                 from = disabled(from);
             } else {
                 from = from.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
@@ -601,9 +606,15 @@ impl Launcher {
             &[("folder", &short(&p.work))],
         )];
         notes.push(format!(
-            "{} original Java mod JARs are retained with this profile. They are preserved, not loaded by the Rust game yet.",
+            "{} original Java mod JARs are retained with this profile. They are preserved, not loaded by the Rust game.",
             p.retained_java_mods
         ));
+        if p.java_mod_files > 0 {
+            notes.push(format!(
+                "This profile lists {} Java mod JARs. NeoForge/Java mod code is not executed by Nexora yet; Play Rust starts the Rust game with only the native mods shown as ported below.",
+                p.java_mod_files
+            ));
+        }
         if p.retained_java_mods < p.java_mod_files {
             notes.push(format!(
                 "{} of {} listed client Java mod JARs are not available locally yet. Use jars from your installed instance or check the download results.",
