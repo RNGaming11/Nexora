@@ -107,6 +107,10 @@ pub struct Imported {
     pub resourcepacks: usize,
     /// Index-listed resource packs the port step can obtain (separate from Java mods).
     pub indexed_resources: usize,
+    /// Client-side Java mod JAR entries in the imported pack, whether already local or still to fetch.
+    pub java_mod_files: usize,
+    /// Original Java mod JARs actually retained in this profile's own jars/ directory.
+    pub retained_java_mods: usize,
 }
 
 impl Imported {
@@ -114,7 +118,7 @@ impl Imported {
         !self.mods.is_empty() || self.resourcepacks > 0
     }
     pub fn can_port(&self) -> bool {
-        self.portable > 0 || self.indexed_resources > 0
+        self.portable > 0 || self.indexed_resources > 0 || self.java_mod_files > 0
     }
     pub fn title(&self) -> &str {
         if self.pack.name.is_empty() {
@@ -208,9 +212,28 @@ pub fn load(work: &Path) -> Result<Imported, String> {
         .iter()
         .filter(|f| f.kind() == "resourcepacks" && f.client != "unsupported")
         .count();
+    let java_mod_files = pack
+        .files
+        .iter()
+        .filter(|f| {
+            f.kind() == "mods"
+                && f.path.to_ascii_lowercase().ends_with(".jar")
+                && f.client != "unsupported"
+        })
+        .count();
+    let retained_java_mods = records
+        .iter()
+        .filter(|r| {
+            r.path.starts_with("mods/")
+                && r.path.to_ascii_lowercase().ends_with(".jar")
+                && r.jar.is_some()
+        })
+        .count();
     Ok(Imported {
         resourcepacks,
         indexed_resources,
+        java_mod_files,
+        retained_java_mods,
         slug: work
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -330,7 +353,8 @@ pub fn import(path: &Path, log: Log) -> Result<Imported, String> {
     log(format!("Importing {name} into {}", work.display()));
     pipeline::import(path, &work, log)?;
     // An installed Modrinth/Java profile becomes a separate Rust profile. Keep its worlds,
-    // options and server list, but never alter the source profile or copy Java-only code mods.
+    // options and server list, and stage the original Java jars separately for future compatibility.
+    // They are not activated in the Rust game; the source profile is never changed.
     copy_profile_data(path, &work, log);
     pipeline::inventory(&work, false, log)?;
     pipeline::report(&work, log)?;
