@@ -399,6 +399,13 @@ pub fn portable(r: &inventory::Record) -> bool {
     r.class == "content" && r.tier == "data"
 }
 
+/// Whether a pack entry is a client-side mod JAR that should be retained for compatibility.
+pub fn client_mod_jar(r: &inventory::Record) -> bool {
+    r.path.starts_with("mods/")
+        && r.path.to_ascii_lowercase().ends_with(".jar")
+        && r.client != "unsupported"
+}
+
 /// Everything after the import: retain every client-side Java mod jar for the future
 /// compatibility runtime, then carry the data-tier content mods the Rust game supports today.
 /// `resources` is the prepared version the native profile will play on.
@@ -413,12 +420,7 @@ pub fn port(
         Err(_) => inventory(work, false, log)?,
     };
     crate::resourcepacks::fetch(work, log)?;
-    let client_java_mod = |r: &inventory::Record| {
-        r.path.starts_with("mods/")
-            && r.path.to_ascii_lowercase().ends_with(".jar")
-            && r.client != "unsupported"
-    };
-    let fetched = fetch::fetch(work, &records, from, &client_java_mod, log)?;
+    let fetched = fetch::fetch(work, &records, from, &client_mod_jar, log)?;
     // The jars tell classes and tiers better than metadata alone.
     let records = inventory(work, true, log)?;
     let only: Vec<String> = records
