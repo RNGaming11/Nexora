@@ -197,7 +197,7 @@ impl Launcher {
             .child(label(
                 tr(if running { "Running" } else { "Play" }).to_string(),
             ));
-        match play_press(ready, self.owner, self.preparing || running) {
+        match play_press(ready, self.owner, self.settings.dev_offline, self.preparing || running) {
             PlayPress::Nothing => play = disabled(play),
             PlayPress::Play => {
                 play = play.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
@@ -210,7 +210,12 @@ impl Launcher {
                 play = play.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.picker_open = false;
                     this.play_when_prepared = this.selected().cloned();
-                    this.prepare(backend::MinecraftFrom::Install);
+                    let from = if this.settings.dev_offline {
+                        backend::MinecraftFrom::LocalOnly
+                    } else {
+                        backend::MinecraftFrom::Install
+                    };
+                    this.prepare(from);
                     cx.notify();
                 }))
             }
