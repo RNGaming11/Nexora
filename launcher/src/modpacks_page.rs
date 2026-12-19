@@ -63,6 +63,14 @@ impl Launcher {
         }
     }
 
+    fn convert_profile(&mut self, path: PathBuf) {
+        let resources = self
+            .selected()
+            .filter(|tag| backend::is_prepared(tag))
+            .map(|tag| backend::resources(tag));
+        self.pack_job(move |log| modpacks::import_and_port(&path, resources.as_deref(), log));
+    }
+
     fn choose_pack(&mut self, folder: bool, cx: &mut Context<Self>) {
         // Use the currently prepared Nexora build's tables when available, so content
         // templates are checked against the exact Rust game this profile will play.
@@ -180,13 +188,9 @@ impl Launcher {
             .items_center()
             .gap(px(8.))
             .child(pick("create-rust-from-pack", "From a modpack file…", false))
-            .child(pick("create-rust-from-instance", "From a Java instance folder…", true))
+            .child(pick("create-rust-from-instance", "Browse for an instance folder…", true))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(tr(
-                "Choose a Modrinth .mrpack, CurseForge .zip, or an installed Java instance folder. \
-                 Nexora imports it, checks the mods, and automatically creates a separate native Rust \
-                 profile with the content and assets this build can carry over. Java mod code is not \
-                 executed by the Rust game; the coverage report shows what is supported and what is missing. \
-                 Everything stays on this computer.",
+                "Nexora checks the default Modrinth App profiles automatically. You can also choose a Modrinth, Prism, MultiMC or other installed instance folder, or import a .mrpack / CurseForge .zip. The original Java profile is never changed. Nexora makes a separate Rust profile with supported content and copies your worlds and player settings. Java code mods need native Rust ports; the coverage report shows what carries over.",
             )));
         let mut page = div()
             .flex()
@@ -194,6 +198,43 @@ impl Launcher {
             .gap(px(16.))
             .child(section_title("Create a Rust instance", "archive", &t))
             .child(actions);
+
+        let detected = modpacks::modrinth_profiles();
+        if !detected.is_empty() {
+            let mut rows = div().flex().flex_col().gap(px(6.));
+            for (i, (name, path)) in detected.into_iter().enumerate() {
+                let source = path.clone();
+                let action = button(
+                    format!("convert-modrinth-profile-{i}"),
+                    "Convert to Rust",
+                    Kind::Secondary,
+                    &t,
+                );
+                let action = if busy {
+                    disabled(action)
+                } else {
+                    action.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.convert_profile(source.clone());
+                        cx.notify();
+                    }))
+                };
+                rows = rows.child(index_row(
+                    i + 1,
+                    name,
+                    Some(
+                        text(theme::CAPTION)
+                            .text_color(t.muted)
+                            .child(short(&path))
+                            .into_any_element(),
+                    ),
+                    Some(action.into_any_element()),
+                    &t,
+                ));
+            }
+            page = page
+                .child(section_title("Installed Modrinth App profiles", "folder", &t))
+                .child(rows);
+        }
         if busy || !self.pack_log.is_empty() {
             page = page.child(self.pack_log_plate(&t));
         }
@@ -208,7 +249,7 @@ impl Launcher {
         }
         if self.packs.is_empty() {
             return page.child(text(theme::CAPTION).text_color(t.muted).child(tr(
-                "No Rust profile yet. Choose a modpack file or an installed Java instance above.",
+                "No Rust profile yet. Choose a modpack, browse to an instance folder, or convert an installed Modrinth App profile above.",
             )));
         }
         if self.packs.len() > 1 {
