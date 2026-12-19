@@ -6,13 +6,13 @@ use crate::{step, Blocks, Step, Web};
 
 /// The UI family (optical size 14: Regular, Medium, SemiBold, Bold) and the display family
 /// (Bold at optical size 72, for page and instance names). Mono stays [`crate::MONO`].
-pub const FONT: &str = "Bricolage Grotesque";
-pub const DISPLAY_FONT: &str = "Bricolage Grotesque Display";
+pub const FONT: &str = "Geist";
+pub const DISPLAY_FONT: &str = "Geist";
 
 /// Instance names and page titles, in [`DISPLAY_FONT`].
 pub const DISPLAY: Step = step(
     "night-display",
-    56.,
+    52.,
     Web::Fluid(40., 72.),
     1.,
     -0.035,
@@ -34,9 +34,9 @@ pub const TYPE: [Step; 4] = [DISPLAY, TITLE, UI, CAPTION];
 /// vanishes on a pale fill and reads as notches on a thin ring. Pills are [`crate::RADIUS_PILL`],
 /// for chips only.
 pub const PIXEL_CORNER: f32 = 4.;
-pub const RADIUS_CONTROL: f32 = 8.;
+pub const RADIUS_CONTROL: f32 = 11.;
 /// The main action (Play) is taller than the other controls.
-pub const PLAY: f32 = 56.;
+pub const PLAY: f32 = 52.;
 
 /// How many of the sky's stops, from the top, can sit behind text without a plate: the night's
 /// lower stops (the sunset) are too bright for light text, so text there always has a plate.
@@ -74,49 +74,49 @@ pub struct Night {
 }
 
 pub const NIGHT: Night = Night {
-    sky: [0x070d18, 0x0c1b30, 0x103454, 0x145078, 0x1685a5, 0x42c5d9],
-    page: 0x091321,
-    side: 0x07101c,
-    card: 0x101e2d,
-    card_alpha: 0.84,
-    card_hi: 0x172b3e,
-    card_hi_alpha: 0.90,
-    stroke: 0x8bc9e8,
-    stroke_alpha: 0.12,
-    rule_alpha: 0.10,
-    ink: 0xf0f7fb,
-    ink_soft: 0xc4d8e5,
-    muted: 0x8fa9ba,
-    accent: 0x168fbd,
-    accent_hi: 0x49c2e5,
+    sky: [0x0b0d12, 0x0b0d12, 0x0b0d12, 0x0b0d12, 0x0b0d12, 0x0b0d12],
+    page: 0x0b0d12,
+    side: 0x10131a,
+    card: 0x151a23,
+    card_alpha: 1.0,
+    card_hi: 0x1d2430,
+    card_hi_alpha: 1.0,
+    stroke: 0x8794aa,
+    stroke_alpha: 0.16,
+    rule_alpha: 0.12,
+    ink: 0xf4f5f8,
+    ink_soft: 0xc4cad5,
+    muted: 0x8993a3,
+    accent: 0x8575f5,
+    accent_hi: 0xa99cff,
     on_accent: 0xffffff,
-    success: 0x5fd39a,
-    warn: 0xf5b45a,
-    danger: 0xff8a78,
+    success: 0x4bd6a0,
+    warn: 0xf2b65f,
+    danger: 0xff817d,
     dark: true,
 };
 
 /// The light appearance: the same sky at dawn, pale blue to peach, with the night's violet.
 pub const DAWN: Night = Night {
-    sky: [0xc8e2f2, 0xd1e8f1, 0xd9edf0, 0xe3eff0, 0xeaf1ed, 0xf1f4eb],
-    page: 0xe5eff4,
-    side: 0xdce9f0,
-    card: 0xfdfcff,
-    card_alpha: 0.86,
-    card_hi: 0xffffff,
-    card_hi_alpha: 0.94,
-    stroke: 0x24556d,
-    stroke_alpha: 0.12,
-    rule_alpha: 0.10,
-    ink: 0x102634,
-    ink_soft: 0x294653,
-    muted: 0x526b78,
-    accent: 0x087da8,
-    accent_hi: 0x066b91,
+    sky: [0xf3f4f8, 0xf3f4f8, 0xf3f4f8, 0xf3f4f8, 0xf3f4f8, 0xf3f4f8],
+    page: 0xf3f4f8,
+    side: 0xe9ebf1,
+    card: 0xffffff,
+    card_alpha: 1.0,
+    card_hi: 0xf7f7fb,
+    card_hi_alpha: 1.0,
+    stroke: 0x77718f,
+    stroke_alpha: 0.16,
+    rule_alpha: 0.12,
+    ink: 0x191925,
+    ink_soft: 0x48475a,
+    muted: 0x6d6c7d,
+    accent: 0x705ee0,
+    accent_hi: 0x5949c3,
     on_accent: 0xffffff,
-    success: 0x136336,
-    warn: 0x7a4f00,
-    danger: 0xa3301d,
+    success: 0x16794f,
+    warn: 0x8a5a08,
+    danger: 0xb63b43,
     dark: false,
 };
 
