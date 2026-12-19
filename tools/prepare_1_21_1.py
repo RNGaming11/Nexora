@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
 import zipfile
 
@@ -75,6 +76,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=None)
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--minecraft-dir", type=Path, required=True,
+                        help="the player's installed Minecraft 1.21.1 game directory")
+    parser.add_argument("--server-jar", type=Path, required=True,
+                        help="the verified 1.21.1 server jar supplied by the launcher")
     args = parser.parse_args()
 
     directory = version_port.version_dir(VERSION)
@@ -85,28 +90,25 @@ def main():
     mappings.mkdir(parents=True, exist_ok=True)
     reports.parent.mkdir(parents=True, exist_ok=True)
 
-    manifest = json.loads(version_port.fetch_json(MANIFEST_URL))
-    entry = next((item for item in manifest["versions"] if item["id"] == VERSION), None)
+    official_manifest = json.loads(version_port.fetch_json(MANIFEST_URL))
+    entry = next((item for item in official_manifest["versions"] if item["id"] == VERSION), None)
     if entry is None or entry.get("type") != "release":
         raise SystemExit(f"Mojang's official manifest does not list {VERSION} as a release")
 
+    # Import the player's installed client JAR and version JSON first. The launcher
+    # supplies the already checksum-verified server JAR; no Minecraft client JAR is
+    # downloaded by this workflow.
+    lock = json.loads(lab.LOCK.read_text(encoding="utf-8"))
+    meta, client_jar = lab.import_client(lock, directory, args.minecraft_dir)
+    server_jar = lab.import_server(lock, directory, args.server_jar)
     version_json = directory / "version.json"
-    if args.force or not version_json.exists() or lab.digest(version_json, "sha1") != entry["sha1"]:
-        version_json.write_bytes(version_port.fetch_json(entry["url"], entry["sha1"]))
-    meta = json.loads(version_json.read_text(encoding="utf-8"))
+    shutil.copyfile(directory / "manifest.json", version_json)
     if meta.get("id") != VERSION:
-        raise ValueError(f"Official metadata identifies itself as {meta.get('id')!r}")
+        raise ValueError(f"Installed metadata identifies itself as {meta.get('id')!r}")
     if not {"client_mappings", "server_mappings"} <= meta["downloads"].keys():
-        raise ValueError("Expected Mojang's official client and server mappings for this obfuscated release")
+        raise ValueError("Mojang's official client and server mappings are required for Minecraft 1.21.1")
 
-    artifacts = {}
-    for key in ("client", "server"):
-        item = meta["downloads"][key]
-        path = jars / f"{key}.jar"
-        if args.force and path.exists():
-            path.unlink()
-        artifacts[key] = lab.download(item["url"], path, item["sha1"])
-
+    artifacts = {"client": client_jar, "server": server_jar}
     for key in ("client_mappings", "server_mappings"):
         item = meta["downloads"][key]
         path = mappings / f"{key}.txt"
@@ -223,12 +225,15 @@ def main():
     artifacts["landing_definitions"] = landing_definitions
 
     runtime_resources = directory / "runtime-resources"
+    runtime_stage = directory / ".runtime-resources-stage"
+    if runtime_stage.exists():
+        shutil.rmtree(runtime_stage)
     print("Building local Minecraft 1.21.1 runtime resources", flush=True)
     runtime_summary = build_1_21_1_runtime_resources.build(
         artifacts["client"],
         artifacts["server_game"],
         reports,
-        runtime_resources,
+        runtime_stage,
         heightmap_data,
         gameplay_facts,
         block_behaviours,
@@ -239,6 +244,14 @@ def main():
         artifacts["movement_properties"],
         landing_definitions,
     )
+    # Publish only a complete generated bundle. Merge it into the launcher's resource
+    # folder so sounds copied by the preceding Sounds step are retained.
+    if runtime_resources.exists():
+        shutil.rmtree(runtime_resources)
+    runtime_stage.replace(runtime_resources)
+    lab.RESOURCES.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(runtime_resources, lab.RESOURCES, dirs_exist_ok=True)
+    print(f"Installed 1.21.1 runtime resources into {lab.RESOURCES}", flush=True)
 
     print("Indexing raw obfuscated class names for provenance", flush=True)
     classes = class_index.index_jars(
