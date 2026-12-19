@@ -11,10 +11,10 @@ import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.sounds.SoundType;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.HayBlock;
 import net.minecraft.world.level.block.HoneyBlock;
 import net.minecraft.world.level.block.SlimeBlock;
@@ -31,7 +31,7 @@ public final class Vanilla1211LandingExporter {
         "SlimeBlock",
         "PowderSnowBlock",
         "PointedDripstoneBlock",
-        "FarmlandBlock",
+        "FarmBlock",
         "TurtleEggBlock"
     );
 
@@ -57,7 +57,7 @@ public final class Vanilla1211LandingExporter {
 
     private static JsonObject definitions() throws Exception {
         var result = new JsonObject();
-        Field farmlandBase = field(FarmlandBlock.class, "baseBlock");
+        Field farmlandBase = field(FarmBlock.class, "baseBlock");
         Field soundType = field(BlockBehaviour.class, "soundType");
 
         for (Block block : BuiltInRegistries.BLOCK) {
@@ -104,7 +104,7 @@ public final class Vanilla1211LandingExporter {
         Files.writeString(output, new Gson().toJson(definitions()), StandardCharsets.UTF_8);
         System.out.println(
             "HORIZON_LANDING_RESULT {\"blocks\":" + BuiltInRegistries.BLOCK.size()
-            + ",\"data_version\":" + SharedConstants.getCurrentVersion().dataVersion().version() + "}"
+            + ",\"data_version\":" + SharedConstants.getCurrentVersion().getDataVersion().getVersion() + "}"
         );
     }
 }
