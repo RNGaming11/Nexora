@@ -351,6 +351,8 @@ impl Launcher {
         })
         .detach();
         let mut settings = Settings::load();
+        settings.dev_offline = true;
+        settings.save();
         i18n::set(settings.language());
         if settings.minecraft_dir.is_none() {
             settings.minecraft_dir = backend::default_minecraft_dir();
@@ -440,7 +442,13 @@ impl Launcher {
             servers: servers_page::Servers::new(),
             internet: internet::Internet::new(),
             root_focus: cx.focus_handle(),
-            accounts: Accounts::load(),
+            accounts: {
+                let mut accounts = Accounts::load();
+                if accounts.selected.take().is_some() {
+                    let _ = accounts.save();
+                }
+                accounts
+            },
             sign_in: None,
             sign_in_state: None,
             keychain: None,
@@ -506,21 +514,8 @@ impl Launcher {
         if this.bench.is_some() {
             this.perf.keep_local_log(false);
         }
-        let tx = this.tx.clone();
-        let keychain_tx = this.tx.clone();
-        // Asking the keychain can block (D-Bus), so not on this thread.
-        let accounts = this.accounts.clone();
-        std::thread::spawn(move || {
-            let store = account::store();
-            let _ = keychain_tx.send(Msg::Keychain(account::no_keychain()));
-            let _ = keychain_tx.send(Msg::Owner(accounts.has_owner(store)));
-        });
-        std::thread::spawn(move || {
-            let reused = backend::reuse_prepared_everywhere();
-            if !reused.is_empty() {
-                let _ = tx.send(Msg::Reused(reused));
-            }
-        });
+        // No Microsoft or keychain checks run on launcher startup. Prepared resources are
+        // checked when the player starts the local Rust client.
         this.fetch_startup_releases();
         this.fetch_links();
         if home::getting_ready_preview() {
@@ -543,6 +538,9 @@ impl Launcher {
         // changed the accounts: read them again (small files, once a switch).
         self.offline_name = offline_name();
         self.accounts = Accounts::load();
+        if self.accounts.selected.take().is_some() {
+            let _ = self.accounts.save();
+        }
         if page != self.page {
             self.page = page;
             self.switches += 1;
@@ -722,33 +720,17 @@ impl Launcher {
                             self.client = Some(r);
                             self.client_home = Some(home);
                             self.client_run = Some((id, Instant::now()));
-                            self.client_error = account::take_unsaved();
+                            self.client_error = None;
                             self.step_aside(cx);
                         }
                         Err(e) => {
-                            if e == account::NoOwner.to_string() {
-                                self.owner = Some(false);
-                                self.owner_screen_open = true;
-                            }
                             self.client_error = Some(e);
                         }
                     }
                 }
-                Msg::Session(session) => {
+                Msg::Session => {
                     if let Some(tag) = self.starting_client.take() {
                         let mut cmd = backend::client_command(&tag);
-                        let (file, offline) = match session {
-                            Ok(pass) => pass,
-                            Err(account::NoOwner) => {
-                                self.owner = Some(false);
-                                self.owner_screen_open = true;
-                                self.client_error = Some(format!("{}.", tr(account::NEEDS_OWNER)));
-                                self.starting_pack = None;
-                                self.joining = None;
-                                self.quick_play = None;
-                                continue;
-                            }
-                        };
                         if let Err(error) = backend::client_preflight(&tag) {
                             self.client_error = Some(error);
                             self.starting_pack = None;
@@ -756,21 +738,12 @@ impl Launcher {
                             self.quick_play = None;
                             continue;
                         }
-                        // Past the gate by the developer option alone is no owner.
-                        if !self.settings.dev_offline {
-                            self.owner = Some(true);
-                        }
-                        if let Some(file) = file {
-                            cmd.arg("--session-file").arg(file);
-                        }
-                        // Still play, offline, and say why.
-                        if let Some(e) = offline {
-                            self.client_error = Some(format!("Playing offline: {e}"));
-                        } else if let Some(e) = account::take_unsaved() {
-                            self.client_error = Some(e);
-                        }
                         self.accounts = Accounts::load();
-                        // An offline name the player picked (the quick switch).
+                        if self.accounts.selected.take().is_some() {
+                            let _ = self.accounts.save();
+                        }
+                        // Rust launches always use a local offline identity. There is deliberately
+                        // no session file, token lookup or Microsoft-account request here.
                         if let Some(name) = self.accounts.name_arg() {
                             cmd.arg("--name").arg(name);
                         }
@@ -1274,8 +1247,7 @@ impl Launcher {
         }
     }
 
-    /// Starts the game: the session first (a network round trip when the token needs
-    /// renewing), then `drain` starts the process when it arrives.
+    /// Starts the Rust game with a local offline identity; no account or session request runs.
     fn start_client(&mut self, tag: String) {
         self.client_error = None;
         self.crash = None;
@@ -1289,11 +1261,9 @@ impl Launcher {
         self.starting_client = Some(tag.clone());
         self.play_pressed = Some(Instant::now());
         let tx = self.tx.clone();
-        let offline_without_owner = self.settings.dev_offline;
         std::thread::spawn(move || {
             backend::complete_assets(&tag);
-            let session = account::session_for_game(&backend::game_home(), offline_without_owner);
-            let _ = tx.send(Msg::Session(session));
+            let _ = tx.send(Msg::Session);
         });
     }
 
@@ -2542,50 +2512,6 @@ impl Launcher {
                 &t,
             )),
         };
-        {
-            // The top bar shows who plays; a row only when there is something to do about it:
-            // no account that owns the game (Play needs one), or offline.
-            if self.owner_shown() == Some(false) {
-                rows = rows.child(index_row(
-                    5,
-                    tr("Microsoft account"),
-                    Some(
-                        div()
-                            .child(format!("{}.", tr(account::NEEDS_OWNER)))
-                            .into_any_element(),
-                    ),
-                    Some(
-                        microsoft::sign_in_button("gate-sign-in", &t)
-                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.sign_in_to_play();
-                                cx.notify();
-                            }))
-                            .into_any_element(),
-                    ),
-                    &t,
-                ));
-            } else if self.accounts.selected().is_none() && account::client_id().is_some() {
-                rows = rows.child(index_row(
-                    5,
-                    tr("Playing offline"),
-                    Some(
-                        div()
-                            .child(tr("Online servers need a Microsoft account."))
-                            .into_any_element(),
-                    ),
-                    Some(
-                        button("accounts", "Accounts…", Kind::Ghost, &t)
-                            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                this.go(Page::Settings);
-                                cx.notify();
-                            }))
-                            .into_any_element(),
-                    ),
-                    &t,
-                ));
-            }
-        }
-
         // The banner: the hero and the Play row over the sky (`sky.rs`), or over the player's
         // own picture under a veil of the page colour. It reaches the content's edges and the top
         // bar.
@@ -2924,14 +2850,14 @@ impl Launcher {
             .gap(px(32.))
             .child(page_header(
                 "Settings",
-                "Accounts, updates, and the launcher itself.",
+                "Local player, updates, and the launcher itself.",
                 &t,
             ))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .child(group("Account", "user").mt_0())
+                    .child(group("Local player", "user").mt_0())
                     .child(accounts)
                     .child(offline)
                     .child(group("Updates", "reload"))
@@ -3309,193 +3235,23 @@ impl Launcher {
         horizon_launcher::proxy::announce(self.settings.proxy.clone());
     }
 
-    /// Settings' Microsoft accounts: who is signed in and plays, the sign-in with its code. The
-    /// rows are numbered from 01; returns them and how many there are.
-    fn account_rows(&mut self, cx: &mut Context<Self>) -> (Div, usize) {
+    /// Settings' local player explanation. Account sign-in is not part of this launcher.
+    fn account_rows(&self, _cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
-        let mut rows = div().flex().flex_col();
-        let mut n = 0;
-        let selected = self.accounts.selected.clone();
-        for (i, a) in self.accounts.accounts.clone().into_iter().enumerate() {
-            let plays = selected.as_ref() == Some(&a.uuid);
-            let uuid = a.uuid.clone();
-            let mut actions = div().flex().gap(px(4.));
-            if plays {
-                actions = actions.child(
-                    button(format!("offline-{i}"), "Play offline", Kind::Ghost, &t).on_click(
-                        cx.listener(|this, _: &ClickEvent, _, cx| {
-                            let mut accounts = Accounts::load();
-                            accounts.selected = None;
-                            if accounts.save().is_ok() {
-                                this.accounts = accounts;
-                            }
-                            cx.notify();
-                        }),
-                    ),
-                );
-            } else {
-                let uuid = uuid.clone();
-                actions = actions.child(
-                    button(format!("select-{i}"), "Play as", Kind::Secondary, &t).on_click(
-                        cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.play_as(account::Player::Microsoft(uuid.clone()));
-                            cx.notify();
-                        }),
-                    ),
-                );
-            }
-            actions = actions.child(
-                button(format!("sign-out-{i}"), "Sign out", Kind::Ghost, &t).on_click(cx.listener(
-                    move |this, _: &ClickEvent, _, cx| {
-                        let mut accounts = Accounts::load();
-                        match accounts
-                            .remove(account::store(), &uuid)
-                            .and_then(|()| accounts.save())
-                        {
-                            Ok(()) => this.accounts = accounts,
-                            Err(e) => this.sign_in_state = Some(SignInState::Done(Err(e))),
-                        }
-                        this.owner = Some(this.accounts.has_owner(account::store()));
-                        cx.notify();
-                    },
-                )),
-            );
-            n += 1;
-            rows = rows.child(index_row(
-                n,
-                a.name.clone(),
-                Some(
-                    div()
-                        .child(tr(if plays {
-                            "Microsoft account · plays"
-                        } else {
-                            "Microsoft account · signed in"
-                        }))
-                        .into_any_element(),
-                ),
-                Some(actions.into_any_element()),
-                &t,
-            ));
-        }
-        let configured = account::client_id().is_some();
-        let busy = matches!(
-            self.sign_in_state,
-            Some(SignInState::Starting | SignInState::Code(_))
-        );
-        let detail = match &self.sign_in_state {
-            _ if !configured => div().child(tr(account::NOT_CONFIGURED)),
-            Some(SignInState::Starting) => div().child(tr("Asking Microsoft…")),
-            Some(SignInState::Code(code)) => div()
-                .flex()
-                .flex_col()
-                .gap(px(6.))
-                .child(trf(
-                    "Open {link} in your browser and enter this code:",
-                    &[("link", &code.verification_uri)],
-                ))
-                .child(
-                    text(theme::HEADING)
-                        .font_family(theme::MONO)
-                        .text_color(t.ink)
-                        .child(code.user_code.clone()),
-                ),
-            Some(SignInState::Done(Ok(a))) => div().child(format!("Signed in as {}.", a.name)),
-            Some(SignInState::Done(Err(e))) => div().text_color(t.danger).child(e.clone()),
-            None if self.accounts.accounts.is_empty() => div().child(tr(
-                "Nexora needs a Microsoft account that owns Minecraft: Java Edition, like other launchers. It also plays online servers with your name and skin.",
-            )),
-            None => div().child(tr("Add another account.")),
-        };
-        let detail = match self.keychain.clone() {
-            Some(said) if !self.accounts.accounts.is_empty() => div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(detail)
-                .child(div().child(said)),
-            _ => detail,
-        };
-        let action = if !configured {
-            None
-        } else if let Some(SignInState::Code(code)) = &self.sign_in_state {
-            let (uri, user_code) = (code.verification_uri.clone(), code.user_code.clone());
-            Some(
-                div()
-                    .flex()
-                    .gap(px(4.))
-                    .child(
-                        button("sign-in-copy", "Copy code", Kind::Secondary, &t).on_click(
-                            move |_, _, cx| {
-                                copy_to_clipboard(
-                                    cx,
-                                    gpui::ClipboardItem::new_string(user_code.clone()),
-                                )
-                            },
-                        ),
-                    )
-                    .child(
-                        button("sign-in-open", "Open link", Kind::Secondary, &t)
-                            .on_click(move |_, _, cx| cx.open_url(&uri)),
-                    )
-                    .child(
-                        button("sign-in-cancel", "Cancel", Kind::Ghost, &t).on_click(cx.listener(
-                            |this, _: &ClickEvent, _, cx| {
-                                if let Some(s) = this.sign_in.take() {
-                                    s.cancel();
-                                }
-                                this.sign_in_state = None;
-                                cx.notify();
-                            },
-                        )),
-                    )
-                    .into_any_element(),
-            )
-        } else if busy {
-            None
-        } else {
-            Some(
-                microsoft::sign_in_button("sign-in", &t)
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.start_sign_in();
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-            )
-        };
-        n += 1;
-        let title = if self.accounts.accounts.is_empty() {
-            "Microsoft account"
-        } else {
-            "Another account"
-        };
-        rows = rows.child(index_row(
-            n,
-            tr(title),
-            Some(detail.into_any_element()),
-            action,
-            &t,
-        ));
-        let offline_play = switch("offline-single-player", self.settings.dev_offline, &t)
-            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.settings.dev_offline = !this.settings.dev_offline;
-                this.settings.save();
-                cx.notify();
-            }));
-        n += 1;
-        rows = rows.child(index_row(
-            n,
-            tr("Offline single-player"),
+        let row = index_row(
+            1,
+            tr("Local player"),
             Some(
                 div()
                     .child(tr(
-                        "Allows local single-player without an owning Microsoft account, using your installed Minecraft client files. It does not create an authenticated session when no account is available; online-mode servers and Mojang client downloads still require sign-in.",
+                        "Nexora uses a local offline player name. No Microsoft account, token or account keychain is required. Online-mode servers still perform their own authentication.",
                     ))
                     .into_any_element(),
             ),
-            Some(offline_play.into_any_element()),
+            None,
             &t,
-        ));
-        (rows, n)
+        );
+        (div().flex().flex_col().child(row), 1)
     }
 
     /// Join a friend: a code field and Join, which starts the game straight
