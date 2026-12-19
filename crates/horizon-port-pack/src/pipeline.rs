@@ -41,7 +41,11 @@ fn preserve_local_mod_jars(pack: &mut import::Pack, work: &Path, log: Log) -> Re
         if !safe_name {
             return Err(format!("{}: unsafe mod jar filename {name:?}", file.path));
         }
-        let metadata = fs::metadata(&source).map_err(|e| format!("{}: {e}", source.display()))?;
+        let metadata = fs::symlink_metadata(&source)
+            .map_err(|e| format!("{}: {e}", source.display()))?;
+        if !metadata.file_type().is_file() {
+            return Err(format!("{}: mod jar is not a regular file", source.display()));
+        }
         if metadata.len() > 512 << 20 {
             return Err(format!("{}: mod jar is larger than 512 MiB", source.display()));
         }
@@ -438,11 +442,67 @@ mod tests {
 
         assert_eq!(pack.files.len(), 1);
         assert!(pack.files[0].jar.is_none());
-        assert_eq!(pack.files[0].sha1.as_deref(), Some(import::sha1_hex(jar).as_str()));
+        let expected_sha1 = import::sha1_hex(jar);
+        assert_eq!(pack.files[0].sha1.as_deref(), Some(expected_sha1.as_str()));
         assert_eq!(fs::read(work.join("jars/example.jar")).unwrap(), jar);
         let saved: import::Pack = read_json(&work.join("pack.json")).unwrap();
         assert!(saved.files[0].jar.is_none());
         assert!(logged.borrow().iter().any(|line| line.contains("not executed")));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn port_fetches_all_client_mod_jars_but_not_server_only_jars() {
+        let root = std::env::temp_dir().join(format!("port-pack-all-client-jars-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let work = root.join("work");
+        let from = root.join("installed");
+        fs::create_dir_all(&work).unwrap();
+        fs::create_dir_all(from.join("mods")).unwrap();
+        let client_bytes = b"client mod jar";
+        let server_bytes = b"server only jar";
+        fs::write(from.join("mods/client.jar"), client_bytes).unwrap();
+        fs::write(from.join("mods/server.jar"), server_bytes).unwrap();
+
+        let pack = import::Pack {
+            files: vec![
+                import::PackFile {
+                    path: "mods/client.jar".into(),
+                    sha1: Some(import::sha1_hex(client_bytes)),
+                    client: "required".into(),
+                    ..Default::default()
+                },
+                import::PackFile {
+                    path: "mods/server.jar".into(),
+                    sha1: Some(import::sha1_hex(server_bytes)),
+                    client: "unsupported".into(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        write_json(&work.join("pack.json"), &pack).unwrap();
+        write_json(
+            &work.join("inventory.json"),
+            &[
+                inventory::Record {
+                    key: "client".into(),
+                    path: "mods/client.jar".into(),
+                    ..Default::default()
+                },
+                inventory::Record {
+                    key: "server".into(),
+                    path: "mods/server.jar".into(),
+                    ..Default::default()
+                },
+            ],
+        )
+        .unwrap();
+
+        let log = |_: String| {};
+        port(&work, None, Some(&from), &log).unwrap();
+        assert_eq!(fs::read(work.join("jars/client.jar")).unwrap(), client_bytes);
+        assert!(!work.join("jars/server.jar").exists());
         fs::remove_dir_all(root).unwrap();
     }
 
