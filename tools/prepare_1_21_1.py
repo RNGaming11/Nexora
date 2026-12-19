@@ -10,12 +10,13 @@ import sys
 import zipfile
 
 try:
-    from . import export_1_21_1_block_behaviours, export_1_21_1_collision, export_1_21_1_entity_attributes, export_1_21_1_entity_types, export_1_21_1_movement, export_1_21_1_landing, export_1_21_1_gameplay_facts, generate_1_21_1_heightmap_predicates, build_1_21_1_runtime_resources, class_index, lab, version_port
+    from . import export_1_21_1_block_behaviours, export_1_21_1_collision, export_1_21_1_entity_attributes, export_1_21_1_entity_types, export_1_21_1_health, export_1_21_1_movement, export_1_21_1_landing, export_1_21_1_gameplay_facts, generate_1_21_1_heightmap_predicates, build_1_21_1_runtime_resources, class_index, lab, version_port
 except ImportError:
     import export_1_21_1_block_behaviours
     import export_1_21_1_collision
     import export_1_21_1_entity_attributes
     import export_1_21_1_entity_types
+    import export_1_21_1_health
     import export_1_21_1_movement
     import export_1_21_1_landing
     import export_1_21_1_gameplay_facts
@@ -248,6 +249,18 @@ def main():
     )
     artifacts["landing_definitions"] = landing_definitions
 
+    health_resources = directory / "health"
+    if health_resources.exists():
+        shutil.rmtree(health_resources)
+    print("Exporting exact 1.21.1 player health IDs and damage registry/tags", flush=True)
+    health_summary = export_1_21_1_health.export(
+        Path(gameplay_summary["named_server_jar"]),
+        artifacts["server_game"],
+        artifacts["server_libraries"],
+        health_resources,
+    )
+    artifacts["health_resources"] = health_resources
+
     runtime_resources = directory / "runtime-resources"
     runtime_stage = directory / ".runtime-resources-stage"
     if runtime_stage.exists():
@@ -267,6 +280,7 @@ def main():
         attributes,
         artifacts["movement_properties"],
         landing_definitions,
+        health_resources,
     )
     # Publish only a complete generated bundle. Merge it into the launcher's resource
     # folder so sounds copied by the preceding Sounds step are retained.
@@ -404,6 +418,7 @@ def main():
         "collision_summary": collision_summary,
         "movement_summary": movement_summary,
         "landing_summary": landing_summary,
+        "health_summary": health_summary,
         "next_required_step": "Runtime resources and version-pinned built-in registries are prepared locally; gameplay packet integration and parity remain incomplete.",
     }
     lab.write_json(directory / "facts.json", facts)
