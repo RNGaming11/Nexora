@@ -23,9 +23,43 @@ public final class Vanilla1211CollisionExporter {
     private static Map<String,byte[]> generated;
     private static final Map<BlockState,Tag> encodedStates = new IdentityHashMap<>();
     private static final Map<VoxelShape,CompoundTag> encodedGrids = new IdentityHashMap<>();
+    /**
+     * Keep the exported state identity in Horizon's stable table schema.
+     * Minecraft 1.21.1's BlockState.CODEC writes "Name"/"Properties",
+     * whereas the 1.21.1 facts and the Rust BlockState reader use
+     * "id"/"properties". Copying the codec output verbatim makes the
+     * streamed occlusion-table validator reject every such row.
+     */
+    private static Tag encodeState(BlockState state) {
+        Tag raw = BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow();
+        if (raw instanceof StringTag) return raw;
+        if (!(raw instanceof CompoundTag source)) {
+            throw new IllegalStateException("Unexpected encoded block state: " + raw);
+        }
+
+        Tag rawName = source.get("Name");
+        if (!(rawName instanceof StringTag)) rawName = source.get("id");
+        if (!(rawName instanceof StringTag name)) {
+            throw new IllegalStateException("Encoded block state is missing its name: " + source);
+        }
+
+        CompoundTag normalized = new CompoundTag();
+        normalized.putString("id", name.getAsString());
+
+        Tag rawProperties = source.get("Properties");
+        if (rawProperties == null) rawProperties = source.get("properties");
+        if (rawProperties != null) {
+            if (!(rawProperties instanceof CompoundTag properties)) {
+                throw new IllegalStateException("Encoded block-state properties are not a compound: " + source);
+            }
+            if (!properties.isEmpty()) normalized.put("properties", properties.copy());
+        }
+        return normalized;
+    }
+
     private static Tag encode(BlockState state) {
-        if (!REUSE) return BlockState.CODEC.encodeStart(NbtOps.INSTANCE,state).getOrThrow();
-        return encodedStates.computeIfAbsent(state, s -> BlockState.CODEC.encodeStart(NbtOps.INSTANCE,s).getOrThrow()).copy();
+        if (!REUSE) return encodeState(state);
+        return encodedStates.computeIfAbsent(state, Vanilla1211CollisionExporter::encodeState).copy();
     }
     private static final Field CACHE, COLLISION, DISCRETE;
     private static final Method INDEX;
