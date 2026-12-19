@@ -21,14 +21,13 @@ pub use tokens::{BLOCK_BEVEL as BEVEL, BLOCK_LIP as LIP};
 /// Shapes and controls, shared with the game's menus and the website.
 pub use tokens::{CONTROL_LARGE, DISABLED, FIELD, PRESSED, RISE, ROW, SEGMENT};
 
-/// Blocks have square corners: these stay for the places that ask for a radius.
-pub const RADIUS: f32 = 0.;
-pub const RADIUS_PLATE: f32 = 0.;
-/// Buttons are a little taller than the quiet look's, for their lip.
-pub const CONTROL: f32 = 34.;
-/// The top bar, and the sidebar of instances and servers.
-pub const TOPBAR: f32 = 56.;
-pub const SIDEBAR: f32 = 248.;
+/// Rounded surfaces and roomier controls for Nexora's new interface.
+pub const RADIUS: f32 = 10.;
+pub const RADIUS_PLATE: f32 = 16.;
+pub const CONTROL: f32 = 38.;
+/// The compact header and navigation column.
+pub const TOPBAR: f32 = 64.;
+pub const SIDEBAR: f32 = 264.;
 pub const PAGE_GUTTER: f32 = 32.;
 
 /// Motion: short and eased out, never bouncy.
