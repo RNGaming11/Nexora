@@ -3141,11 +3141,6 @@ pub enum Msg {
     LauncherUpdated(Result<(), String>),
     /// `reuse_prepared_everywhere` prepared these versions.
     Reused(Vec<(String, String)>),
-    /// None when secrets are kept in the OS keychain, else what to say: they last only until
-    /// the launcher closes, and why.
-    Keychain(Option<String>),
-    /// Whether an account in the launcher owned the game at its last check (the owner gate).
-    Owner(bool),
     /// The Rust client starts locally without an account or authenticated session.
     Session,
     /// A modpack step's line (`modpacks`).
