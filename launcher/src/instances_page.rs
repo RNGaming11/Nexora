@@ -219,7 +219,18 @@ impl Launcher {
                         self.page == Page::Play && selected.as_ref() == Some(&i.id),
                         summary.map_or_else(
                             || tr("Rust profile").into(),
-                            |p| format!("Rust profile · {}", p.summary()),
+                            |p| {
+                                if p.can_play() {
+                                    format!("Rust profile · {}", p.summary())
+                                } else if p.retained_java_mods > 0 {
+                                    format!(
+                                        "Java mods preserved · Rust support pending · {}",
+                                        p.summary()
+                                    )
+                                } else {
+                                    format!("Rust profile · conversion needed · {}", p.summary())
+                                }
+                            },
                         ),
                     )
                 }
