@@ -88,9 +88,9 @@ process starts.
   missing or inaccessible files are reported.
 - Native content ports are generated separately from the original JARs. The original JAR is never
   replaced by a `.hmod` or `.hnmod`.
-- Worlds, options and server lists remain in the Rust profile's own `home/`. Java-only config and
-  scripts must be preserved in a separate compatibility-data area before a future runtime uses
-  them; they must not be copied into Nexora's active config directories without a defined adapter.
+- Worlds, options and server lists remain in the Rust profile's own `home/`. Java-only `config/`,
+  `defaultconfigs/`, `kubejs/`, `scripts/` and `shaderpacks/` folders are copied into
+  `compatibility-data/`; they are not applied to Nexora's active config directories or executed.
 - The player's original profile is read-only from Nexora's point of view. Removing a converted
   profile removes only Nexora's copy.
 
@@ -98,8 +98,10 @@ process starts.
 
 **Implemented foundation:** local source-instance mod JARs are copied into the imported profile's
 `jars/` directory, and the port step fetches available client-side mod JARs with their published
-checksums. Supported data-tier content is still carried into Rust-native content mods. The launcher
-reports how many original JARs it retained and states that Java code is not being executed.
+checksums. Java-only config, scripts and shaderpack folders are copied into `compatibility-data/`,
+separate from the Rust game's active settings. Supported data-tier content is still carried into
+Rust-native content mods. The launcher reports how many original JARs it retained and states that
+Java code is not being executed.
 
 **Not implemented:** there is no JVM compatibility worker, no Fabric/Quilt/Forge/NeoForge adapter,
 no Java-facing Minecraft API facade, and no Java-to-Rust gameplay bridge. Therefore Java code mods,
