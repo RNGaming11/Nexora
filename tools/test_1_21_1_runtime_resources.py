@@ -159,7 +159,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
 
     def _health_resources(self, root: Path) -> Path:
         path = root / "health"
-        path.mkdir()
+        path.mkdir(exist_ok=True)
         (path / "player-float-ids.json").write_text(
             json.dumps({"health": 6, "absorption": 15}), encoding="utf-8"
         )
