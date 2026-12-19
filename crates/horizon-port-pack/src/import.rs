@@ -570,17 +570,9 @@ fn detect_instance_version(
         } else if candidates.len() == 1 {
             candidates.pop()
         } else {
-            let loader_candidates: Vec<_> = candidates
-                .iter()
-                .enumerate()
-                .filter(|(_, candidate)| !candidate.2.is_empty())
-                .map(|(index, _)| index)
-                .collect();
-            if loader_candidates.len() == 1 {
-                Some(candidates.swap_remove(loader_candidates[0]))
-            } else {
-                None
-            }
+            // Several local profiles can be valid for the same game and loader (different
+            // loader patch versions). Keep the Java fallback manual in that case.
+            None
         }
     };
 
