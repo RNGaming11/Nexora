@@ -65,11 +65,11 @@ public final class Vanilla1211CollisionExporter {
         return tag;
     }
     public static CompoundTag occlusionDefinitions() throws Exception {
-        var method=BlockBehaviour.class.getDeclaredMethod("getOcclusionShape",BlockState.class);method.setAccessible(true);
         var states=new ListTag();var shapes=new ListTag();var ids=new IdentityHashMap<VoxelShape,Integer>();int[] mapping=new int[Block.BLOCK_STATE_REGISTRY.size()];int index=0;
         for(var state:Block.BLOCK_STATE_REGISTRY) {
             states.add(encode(state));
-            var shape=(VoxelShape)method.invoke(state.getBlock(),state);Integer id=ids.get(shape);
+            // 1.21.1 exposes the cached per-state occlusion shape on BlockStateBase.
+            var shape=state.getOcclusionShape(EmptyBlockGetter.INSTANCE,BlockPos.ZERO);Integer id=ids.get(shape);
             if(id==null){id=shapes.size();ids.put(shape,id);shapes.add(grid(shape));}
             mapping[index++]=id;
         }
