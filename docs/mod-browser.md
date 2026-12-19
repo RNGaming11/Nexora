@@ -6,10 +6,13 @@ registry for Horizon's own mods, modpacks, resource packs and shader packs; see 
 
 ## What it offers
 
-Horizon doesn't run Java code ([mods.md](mods.md)). It ports what a Java mod
-carries as data (blocks, items, recipes, loot tables, tags, worldgen, textures, names) with `horizon-port-pack`, and
-says before install which of the mod's features that leaves out. Horizon's own mods (content mods, `.hmod`, and native
-mods, `.hnmod`) aren't on Modrinth or CurseForge yet (Modrinth has no `horizon` loader).
+The Rust game does not execute Java mod code yet ([mods.md](mods.md)). It ports supported
+data and assets (blocks, items, recipes, loot tables, tags, worldgen, textures and names) with
+`horizon-port-pack`, and reports which features are left out. Imported profiles preserve available
+Java mod JARs for the planned JVM compatibility path; preservation does not mean those JARs run
+today. The target architecture and implementation stages are in
+[Java mod compatibility](java-compatibility.md). Horizon's own mods (content mods, `.hmod`, and
+native mods, `.hnmod`) aren't on Modrinth or CurseForge yet (Modrinth has no `horizon` loader).
 
 | Kind | Goes to | How well it runs |
 |---|---|---|
