@@ -282,7 +282,6 @@ pub fn java_fallback_profile(
         ))
 }
 
-/// The original installed Java profile behind a Rust-converted pack. Returned only when
 /// an exact local loader profile is identified or explicitly selected; no game files are fetched.
 pub fn java_fallback(work: &Path) -> Result<horizon_port_pack::import::InstalledGame, String> {
     let pack: Pack = pipeline::read_json(&work.join("pack.json"))?;
