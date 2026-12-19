@@ -1,6 +1,5 @@
-//! Home in the night look (docs/design-system.md, "Night"): the selected instance's name over the
-//! sky with what it plays and whether it is ready, Play and the actions beside it, and a card with
-//! what's new and joining a friend.
+//! Home's game hub: the selected instance, its readiness and game version, primary launch actions,
+//! update state and a companion card for release notes and joining friends.
 use super::*;
 use crate::plate::alpha;
 use crate::shell::{action, c, label, Action};
