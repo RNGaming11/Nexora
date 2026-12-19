@@ -1720,12 +1720,13 @@ enum PlayPress {
 }
 
 /// `owner`: whether an account here owns the game, by the keychain (`Launcher::owner`).
-fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> PlayPress {
-    match (prepared, owner) {
-        _ if busy => PlayPress::Nothing,
-        (true, _) => PlayPress::Play,
-        (false, Some(true)) => PlayPress::PrepareThenPlay,
-        (false, _) => PlayPress::Nothing,
+/// `offline`: the player explicitly allowed local single-player without an account session.
+fn play_press(prepared: bool, owner: Option<bool>, offline: bool, busy: bool) -> PlayPress {
+    match (prepared, owner, offline, busy) {
+        (_, _, _, true) => PlayPress::Nothing,
+        (true, _, _, _) => PlayPress::Play,
+        (false, Some(true), _, _) | (false, _, true, _) => PlayPress::PrepareThenPlay,
+        (false, _, _, _) => PlayPress::Nothing,
     }
 }
 
@@ -1733,7 +1734,7 @@ fn play_press(prepared: bool, owner: Option<bool>, busy: bool) -> PlayPress {
 /// code, a pack's Play) starts it now: only when Play would play. Never while a preparation runs:
 /// the game would open on half-written files.
 fn starts_now(prepared: bool, preparing: bool, running: bool) -> bool {
-    play_press(prepared, None, preparing || running) == PlayPress::Play
+    play_press(prepared, None, false, preparing || running) == PlayPress::Play
 }
 
 /// Whether `tag` can start being deleted now: it is installed, no install is writing it, and it
@@ -2423,32 +2424,35 @@ impl Launcher {
         let left = self.download_left();
         let steps = self.preparing.then(|| self.steps(&version, left));
 
-        // Not prepared: an owner can have Nexora download Minecraft from Mojang; without an
-        // owner there is nothing to play, so signing in comes first.
+        // Local preparation is available without Microsoft sign-in. Only the separate
+        // Mojang-download action requires an account that owns the game.
         let first = (!prepared && !self.preparing)
             .then_some(self.owner_shown())
             .flatten();
-        // No launcher folder with Minecraft on this computer: an owner needs none.
         let no_install = self.settings.minecraft_dir.is_none();
         let resources_value = match first {
             _ if self.preparing => tr("Preparing…").to_string(),
             Some(true) if no_install => trf(
-                "Not prepared. Play downloads Minecraft {version} from Mojang for your account and prepares it.",
+                "Not prepared. Use a local Minecraft {version} installation, or download it from Mojang with your signed-in account.",
                 &[("version", &version)],
             ),
             Some(true) => trf(
-                "Not prepared. Nexora can download Minecraft {version} from Mojang for your account, or use your own install.",
+                "Not prepared. Nexora can use your local Minecraft {version} files, or download them from Mojang for your account.",
+                &[("version", &version)],
+            ),
+            Some(false) if no_install => trf(
+                "Not prepared. Choose your existing Minecraft {version} folder to prepare locally. Offline preparation never downloads the game.",
                 &[("version", &version)],
             ),
             Some(false) => trf(
-                "Not prepared. Sign in with the Microsoft account that owns Minecraft {version} first.",
+                "Not prepared. You can prepare from your existing Minecraft {version} files without signing in. Downloads from Mojang require an owning account.",
                 &[("version", &version)],
             ),
             None => backend::resources_summary(prepared, !silent, &version),
         };
-        let mut prepare = button(
+        let mut local_prepare = button(
             "prepare",
-            if prepared { "Prepare again" } else { "Prepare" },
+            if prepared { "Prepare again" } else { "From my install" },
             if prepared && !silent {
                 Kind::Ghost
             } else {
@@ -2457,56 +2461,27 @@ impl Launcher {
             &t,
         );
         if self.preparing {
-            prepare = disabled(prepare);
+            local_prepare = disabled(local_prepare);
         } else {
-            prepare = prepare.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                this.prepare(backend::MinecraftFrom::Install);
+            local_prepare = local_prepare.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.prepare(backend::MinecraftFrom::LocalOnly);
                 cx.notify();
             }));
         }
         let prepare = match first {
-            Some(true) if no_install => div().child(
-                button(
-                    "prepare-download",
-                    "Download and prepare",
-                    Kind::Secondary,
-                    &t,
-                )
-                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.prepare(backend::MinecraftFrom::Mojang);
-                    cx.notify();
-                })),
-            ),
             Some(true) => div()
                 .flex()
                 .gap(px(8.))
+                .child(local_prepare)
                 .child(
-                    button("prepare-install", "From my install", Kind::Ghost, &t).on_click(
-                        cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.prepare(backend::MinecraftFrom::Install);
+                    button("prepare-download", "Download and prepare", Kind::Secondary, &t)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.prepare(backend::MinecraftFrom::Mojang);
                             cx.notify();
-                        }),
-                    ),
-                )
-                .child(
-                    button(
-                        "prepare-download",
-                        "Download and prepare",
-                        Kind::Secondary,
-                        &t,
-                    )
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.prepare(backend::MinecraftFrom::Mojang);
-                        cx.notify();
-                    })),
+                        })),
                 ),
-            Some(false) => div().child(microsoft::sign_in_button("prepare-sign-in", &t).on_click(
-                cx.listener(|this, _: &ClickEvent, _, cx| {
-                    this.sign_in_to_play();
-                    cx.notify();
-                }),
-            )),
-            None => div().child(prepare),
+            Some(false) => div().child(local_prepare),
+            None => div().child(local_prepare),
         };
         let owner = self.owner == Some(true);
         let minecraft = self.settings.minecraft_dir.as_deref().map_or_else(
@@ -3500,6 +3475,26 @@ impl Launcher {
             action,
             &t,
         ));
+        let offline_play = switch("offline-single-player", self.settings.dev_offline, &t)
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                this.settings.dev_offline = !this.settings.dev_offline;
+                this.settings.save();
+                cx.notify();
+            }));
+        n += 1;
+        rows = rows.child(index_row(
+            n,
+            tr("Offline single-player"),
+            Some(
+                div()
+                    .child(tr(
+                        "Uses local Minecraft files and an offline player name, without creating an authenticated session. Online-mode servers and Mojang game downloads still require Microsoft sign-in.",
+                    ))
+                    .into_any_element(),
+            ),
+            Some(offline_play.into_any_element()),
+            &t,
+        ));
         (rows, n)
     }
 
@@ -4332,22 +4327,20 @@ mod tests {
         );
     }
 
-    /// An owner's Play works on a version not prepared yet: it prepares it (downloading
-    /// Minecraft from Mojang when this computer has no install), then plays. Without an owner
-    /// it stays off: signing in comes first.
+    /// Play prepares for an authenticated owner, or locally when offline single-player is enabled.
     #[test]
-    fn play_prepares_first_for_an_owner() {
+    fn play_prepares_for_an_owner_or_an_explicit_offline_session() {
         use super::{play_press, PlayPress};
-        assert_eq!(play_press(true, Some(true), false), PlayPress::Play);
-        assert_eq!(play_press(true, None, false), PlayPress::Play);
-        assert_eq!(
-            play_press(false, Some(true), false),
-            PlayPress::PrepareThenPlay
-        );
-        assert_eq!(play_press(false, Some(false), false), PlayPress::Nothing);
-        assert_eq!(play_press(false, None, false), PlayPress::Nothing);
-        assert_eq!(play_press(false, Some(true), true), PlayPress::Nothing);
-        assert_eq!(play_press(true, Some(true), true), PlayPress::Nothing);
+        assert_eq!(play_press(true, Some(true), false, false), PlayPress::Play);
+        assert_eq!(play_press(true, None, false, false), PlayPress::Play);
+        assert_eq!(play_press(false, Some(true), false, false), PlayPress::PrepareThenPlay);
+        assert_eq!(play_press(false, Some(false), false, false), PlayPress::Nothing);
+        assert_eq!(play_press(false, None, false, false), PlayPress::Nothing);
+        assert_eq!(play_press(false, Some(false), true, false), PlayPress::PrepareThenPlay);
+        assert_eq!(play_press(false, None, true, false), PlayPress::PrepareThenPlay);
+        assert_eq!(play_press(false, None, true, true), PlayPress::Nothing);
+        assert_eq!(play_press(false, Some(true), false, true), PlayPress::Nothing);
+        assert_eq!(play_press(true, Some(true), false, true), PlayPress::Nothing);
     }
 
     /// A server's Join (and every other shortcut) waits like Play: not while the version's
