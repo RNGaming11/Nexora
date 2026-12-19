@@ -892,6 +892,16 @@ impl Launcher {
                     // The MCP server keeps its own server's log; the launcher's are the preparer's
                     // and the game's.
                     if job != Job::Server {
+                        if job == Job::Prepare {
+                            let path = backend::data_dir().join("logs").join("prepare-latest.log");
+                            if let Some(parent) = path.parent() {
+                                let _ = std::fs::create_dir_all(parent);
+                            }
+                            if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+                                use std::io::Write as _;
+                                let _ = writeln!(file, "{line}");
+                            }
+                        }
                         self.prepare_log.push_back(line);
                         if self.prepare_log.len() > LOG_LINES {
                             self.prepare_log.pop_front();
@@ -916,13 +926,17 @@ impl Launcher {
                             // A preparer process's exit status says little, so its last line
                             // follows; the launcher's own errors are full sentences already.
                             self.prepare_error = error.map(|e| {
-                                let tail = self
-                                    .prepare_log
-                                    .iter()
+                                let details = self.prepare_log.iter()
                                     .rev()
-                                    .find(|l| !l.trim().is_empty())
-                                    .filter(|_| e.starts_with("Exited with"));
-                                tail.map_or(e.clone(), |t| format!("{e}: {t}"))
+                                    .take(100)
+                                    .collect::<Vec<_>>()
+                                    .into_iter()
+                                    .rev()
+                                    .map(String::as_str)
+                                    .collect::<Vec<_>>()
+                                    .join("\n");
+                                let path = backend::data_dir().join("logs").join("prepare-latest.log");
+                                format!("{e}\n\nLast preparation output (up to 100 lines):\n{details}\n\nComplete log: {}", path.display())
                             });
                         }
                         Job::Client => {
@@ -1090,8 +1104,16 @@ impl Launcher {
             .unwrap_or_else(|| horizon_prepare::artifacts::minecraft_dir(None));
         self.prepare_log.clear();
         self.prepare_error = None;
-        self.prepare_log
-            .push_back("Checking Java and your Minecraft install".into());
+        let diagnostic = backend::data_dir().join("logs").join("prepare-latest.log");
+        if let Some(parent) = diagnostic.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(&diagnostic, format!(
+            "Nexora preparation diagnostic\nVersion: {tag}\nStarted: {:?}\n\n",
+            std::time::SystemTime::now()
+        ));
+        self.prepare_log.push_back(format!("Full preparation log: {}", diagnostic.display()));
+        self.prepare_log.push_back("Checking Java and your Minecraft install".into());
         let tx = self.tx.clone();
         // The checks may download the server jar, so they run on the thread too.
         std::thread::spawn(move || {
@@ -1106,6 +1128,13 @@ impl Launcher {
                 })
                 .and_then(|p| match p {
                     backend::Preparer::Process(cmd) => {
+                        let program = format!("{:?}", cmd.get_program());
+                        let args = cmd.get_args().map(|arg| format!("{arg:?}")).collect::<Vec<_>>().join(" ");
+                        let cwd = cmd.get_current_dir().map(|path| path.display().to_string()).unwrap_or_else(|| "(inherited)".into());
+                        let _ = tx.send(Msg::Line(Job::Prepare, format!(
+                            "Command: {program} {args}\nWorking directory: {cwd}\nPreparation stage: {:?}",
+                            backend::prepare_step()
+                        )));
                         backend::spawn(Job::Prepare, cmd, tx.clone()).map(|_running| false)
                     }
                     backend::Preparer::InProcess(options) => {
