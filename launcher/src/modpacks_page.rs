@@ -594,9 +594,10 @@ impl Launcher {
         buttons = buttons.child(play).child(port).child(from).child(remove);
         let mut notes = vec![trf(
             "Nexora ports supported mod data and assets into Rust-native content. Original Java mod \
-             JARs are kept separately with this profile, but this build does not execute Java mod \
-             code yet: the Java compatibility runtime is not implemented. The report below shows \
-             what is genuinely active in the Rust game. All files stay on this computer, in {folder}.",
+             JARs and Java-only config/scripts are kept separately with this profile, but this build \
+             does not execute Java mod code yet: the Java compatibility runtime is not implemented. \
+             The report below shows what is genuinely active in the Rust game. All files stay on this \
+             computer, in {folder}.",
             &[("folder", &short(&p.work))],
         )];
         notes.push(format!(
