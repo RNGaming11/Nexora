@@ -1939,7 +1939,7 @@ impl Launcher {
             .justify_center()
             .gap(px(1.))
             .child(
-                shell::text(theme::night::MICRO, shell::c(n.muted))
+                shell::text(theme::MICRO, shell::c(n.muted))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("NEXORA  /  GAME HUB"),
             )
