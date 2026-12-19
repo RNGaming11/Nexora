@@ -59,7 +59,7 @@ fn main() -> ExitCode {
                 let only = rest();
                 let want = |r: &Record| {
                     if only.is_empty() {
-                        pipeline::portable(r)
+                        pipeline::client_mod_jar(r)
                     } else {
                         only.contains(&r.key)
                     }
