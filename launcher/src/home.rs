@@ -19,75 +19,113 @@ impl Launcher {
     ) -> Div {
         let t = self.theme;
         let n = t.night;
-        let icon = self
-            .selected_instance()
-            .cloned()
-            .map(|i| self.instance_icon(&i, 56.));
-        let instance = self.selected_instance();
-        let name = instance.map_or(
-            if tag.is_empty() {
-                "Minecraft"
-            } else {
-                "Nexora"
-            },
+        let instance = self.selected_instance().cloned();
+        let name = instance.as_ref().map_or(
+            if tag.is_empty() { "Minecraft" } else { "Nexora" },
             |i| i.name.as_str(),
         );
-        let mut what = vec![format!("Minecraft: Java Edition {game}")];
-        if !tag.is_empty() {
-            what.push(format!(
-                "Nexora {}",
-                horizon_launcher::nightly::label(tag)
-                    .unwrap_or_else(|| tag.trim_start_matches('v').to_string())
-            ));
-        }
-        what.push(tr(if prepared { "Ready" } else { "Needs preparing" }).to_string());
-        let state = div()
+        let icon = instance
+            .as_ref()
+            .map(|i| self.instance_icon(i, 60.));
+        let status_text = tr(if prepared { "Ready to play" } else { "Needs preparing" });
+        let status = div()
             .flex()
             .items_center()
             .gap(px(8.))
+            .h(px(30.))
+            .px(px(11.))
+            .rounded_full()
+            .bg(alpha(n.card_hi, n.card_hi_alpha))
+            .border_1()
+            .border_color(alpha(n.stroke, n.stroke_alpha))
             .child(
                 div()
-                    .flex_none()
-                    .size(px(6.))
-                    .bg(if prepared { t.success } else { t.warn }),
+                    .size(px(7.))
+                    .rounded_full()
+                    .bg(if prepared { c(n.success) } else { c(n.warn) }),
             )
             .child(
                 shell::text(night::CAPTION, c(n.ink_soft))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(what.join(" · ")),
+                    .child(status_text.to_string()),
             );
-        // Keep the instance state and actions grouped beneath the selected instance.
+        let icon_tile = div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(px(82.))
+            .rounded(px(19.))
+            .bg(alpha(n.card_hi, n.card_hi_alpha))
+            .border_1()
+            .border_color(alpha(n.stroke, n.stroke_alpha))
+            .children(icon);
+        let mut title = div()
+            .flex()
+            .flex_col()
+            .justify_center()
+            .min_w_0()
+            .gap(px(7.))
+            .child(
+                shell::text(night::DISPLAY, c(n.ink))
+                    .font_weight(FontWeight::BOLD)
+                    .truncate()
+                    .child(name.to_string()),
+            )
+            .child(
+                shell::text(night::UI, c(n.ink_soft))
+                    .child(format!("Minecraft: Java Edition {game}")),
+            );
+        if !tag.is_empty() {
+            title = title.child(
+                shell::text(night::CAPTION, c(n.muted)).child(format!(
+                    "Nexora {}",
+                    horizon_launcher::nightly::label(tag)
+                        .unwrap_or_else(|| tag.trim_start_matches('v').to_string())
+                )),
+            );
+        }
         let mut hero = div()
             .flex()
-            .flex_none()
             .flex_col()
-            .gap(px(10.))
-            .child(state)
+            .gap(px(18.))
+            .p(px(24.))
+            .rounded(px(20.))
+            .bg(alpha(n.card, n.card_alpha))
+            .border_1()
+            .border_color(alpha(n.stroke, n.stroke_alpha))
+            .child(status)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(16.))
-                    .children(icon)
-                    .child(
-                        shell::text(night::DISPLAY, c(n.ink))
-                            .min_w_0()
-                            .truncate()
-                            .child(name.to_string()),
-                    ),
-            )
-            .children(instance.map(|i| {
-                shell::text(night::UI, c(n.ink_soft)).child(instances_page::played_line(i))
-            }));
-        // A Java instance (no Nexora tag) isn't offered Nexora's updates.
+                    .gap(px(18.))
+                    .child(icon_tile)
+                    .child(title),
+            );
+        if let Some(instance) = instance.as_ref() {
+            hero = hero.child(
+                shell::text(night::CAPTION, c(n.muted))
+                    .child(instances_page::played_line(instance)),
+            );
+        }
+        // Keep the update action beside the version it applies to.
         if let Some(release) = self.updates.horizon.as_ref().filter(|_| !tag.is_empty()) {
             let installing = self.installing.as_ref().filter(|(t, _)| *t == release.tag);
-            let line = shell::text(night::CAPTION, c(n.muted))
+            let line = div()
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(div().size(px(6.)).bg(c(n.accent_hi)))
-                .child(format!("{} available", update_name(release)));
+                .child(
+                    div()
+                        .size(px(7.))
+                        .rounded_full()
+                        .bg(c(n.accent_hi)),
+                )
+                .child(
+                    shell::text(night::CAPTION, c(n.ink_soft))
+                        .child(format!("{} available", update_name(release))),
+                );
             hero = hero.child(match installing {
                 Some((_, p)) => line
                     .child(
@@ -99,12 +137,11 @@ impl Launcher {
                     .child(format!("{:.0}%", p * 100.)),
                 None => line.child(
                     div()
-                        .id("install-update")
                         .text_color(c(n.accent_hi))
                         .font_weight(FontWeight::SEMIBOLD)
                         .cursor_pointer()
                         .hover(|s| s.opacity(0.8))
-                        .child("Install")
+                        .child("Install update")
                         .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                             this.install_update();
                             cx.notify();
