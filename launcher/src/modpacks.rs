@@ -203,6 +203,66 @@ pub fn carried(work: &Path) -> Vec<PathBuf> {
     mods
 }
 
+/// Copies player-owned data from an installed Java profile without moving or modifying it.
+/// Java-only configs and code mods are deliberately not copied into the Rust profile.
+fn copy_profile_data(source: &Path, work: &Path, log: Log) {
+    if !source.is_dir() {
+        return;
+    }
+    let game = [".minecraft", "minecraft", "."]
+        .iter()
+        .map(|part| source.join(part))
+        .find(|dir| dir.join("mods").is_dir() || dir.join("resourcepacks").is_dir())
+        .unwrap_or_else(|| source.to_path_buf());
+    let home = profile_home(work);
+    let mut copied = Vec::new();
+
+    for file in ["options.txt", "servers.dat", "servers.dat_old"] {
+        let from = game.join(file);
+        let to = home.join(file);
+        if from.is_file() && !to.exists() {
+            if let Err(e) = fs::create_dir_all(&home).and_then(|()| fs::copy(&from, &to).map(|_| ())) {
+                log(format!("Could not copy {file}: {e}"));
+            } else {
+                copied.push(file.to_string());
+            }
+        }
+    }
+
+    for folder in ["saves", "screenshots"] {
+        let from = game.join(folder);
+        let to = home.join(folder);
+        if from.is_dir() && !to.exists() {
+            match copy_profile_tree(&from, &to) {
+                Ok(()) => copied.push(folder.to_string()),
+                Err(e) => log(format!("Could not copy {folder}: {e}")),
+            }
+        }
+    }
+    if !copied.is_empty() {
+        log(format!("Copied player data: {}", copied.join(", ")));
+    }
+}
+
+/// Copies regular files and directories only; symlinks are skipped so an imported profile cannot
+/// make the launcher walk outside the selected folder.
+fn copy_profile_tree(source: &Path, target: &Path) -> Result<(), String> {
+    fs::create_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
+    for entry in fs::read_dir(source).map_err(|e| format!("{}: {e}", source.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        let from = entry.path();
+        let to = target.join(entry.file_name());
+        if kind.is_dir() {
+            copy_profile_tree(&from, &to)?;
+        } else if kind.is_file() {
+            fs::copy(&from, &to)
+                .map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// Imports the pack at `path` into `ports/<slug>/` and writes its coverage report from
 /// metadata (Modrinth answers by file hash; nothing is downloaded yet). Importing the same pack
 /// again keeps the jars and ports it already has.
@@ -218,6 +278,9 @@ pub fn import(path: &Path, log: Log) -> Result<Imported, String> {
     let work = ports_dir().join(slug(&name));
     log(format!("Importing {name} into {}", work.display()));
     pipeline::import(path, &work, log)?;
+    // An installed Modrinth/Java profile becomes a separate Rust profile. Keep its worlds,
+    // options and server list, but never alter the source profile or copy Java-only code mods.
+    copy_profile_data(path, &work, log);
     pipeline::inventory(&work, false, log)?;
     pipeline::report(&work, log)?;
     prepare_resourcepacks(&work);
