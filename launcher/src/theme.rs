@@ -1,7 +1,6 @@
-//! The launcher's view of Horizon's design tokens (`crates/horizon-theme`, described in
-//! `docs/design-system.md`): the night look (`horizon_theme::night`, a night sky or a dawn with
-//! Horizon's violet) in Bricolage Grotesque, with Geist Mono for paths and codes (all bundled, SIL
-//! Open Font License). Screens not rebuilt yet draw the Blocks parts in the night's colours.
+//! The launcher's view of Nexora's shared design tokens (`crates/horizon-theme`): neutral
+//! charcoal and light surfaces, rounded cards, a violet accent, Geist typography, and Geist Mono
+//! for paths and codes. The same palette is shared with the game's menus and website.
 use gpui::{rgb, Hsla, WindowAppearance};
 use horizon_launcher::backend::Appearance;
 use horizon_launcher::themes::Accent;
@@ -69,7 +68,7 @@ pub struct Theme {
     pub face_bevel: Hsla,
     pub face_lip: Hsla,
     pub on_face: Hsla,
-    /// The night look's own tokens (the sky, plates with their opacity), for rebuilt screens.
+    /// The appearance's shared surface and colour tokens.
     pub night: Night,
     pub dark: bool,
 }
