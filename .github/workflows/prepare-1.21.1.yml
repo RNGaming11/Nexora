@@ -121,6 +121,11 @@ jobs:
         run: |
           cargo test -p horizon-protocol --features minecraft-1-21-1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test vanilla and Horizon block-state NBT formats
+        shell: pwsh
+        run: |
+          cargo test -p horizon-world block_state_nbt_accepts_compact_and_vanilla_codec_keys
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build the protocol-767 native client
         shell: pwsh
         run: |
