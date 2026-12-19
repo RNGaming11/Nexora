@@ -223,12 +223,12 @@ impl Launcher {
         self.start_client(tag);
     }
     /// Launches the original locally installed Java profile. The imported Rust profile is
-    /// separate; this starts Java from the original Modrinth folder and uses an offline identity.
-    fn play_java_pack(&mut self, work: PathBuf) {
+    /// separate; the chosen Java profile is verified locally and uses an offline identity.
+    fn play_java_pack(&mut self, work: PathBuf, version_id: String) {
         if self.client.is_some() || self.starting_client.is_some() {
             return;
         }
-        let source = match modpacks::java_fallback(&work) {
+        let source = match modpacks::java_fallback_profile(&work, &version_id) {
             Ok(source) => source,
             Err(error) => {
                 self.pack_error = Some(error);
@@ -587,22 +587,38 @@ impl Launcher {
                 cx.notify();
             }));
         }
-        let java_available = p.pack.installed.is_some()
-            && modpacks::java_fallback(&p.work).is_ok();
-        let java_label = if p.java_mod_files > 0 {
-            "Play original Java (all original mods)"
+        let java_profiles = if p.pack.format == "instance" {
+            modpacks::java_fallback_options(&p.work).unwrap_or_default()
         } else {
-            "Play original Java instance"
+            p.pack.installed.clone().into_iter().collect()
         };
-        let mut play_java = button("pack-play-java", java_label, Kind::Secondary, &t);
-        if self.pack_busy || !java_available || self.client.is_some() || self.starting_client.is_some() {
-            play_java = disabled(play_java);
-        } else {
-            let work = p.work.clone();
-            play_java = play_java.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                this.play_java_pack(work.clone());
-                cx.notify();
-            }));
+        let java_available = !java_profiles.is_empty();
+        let mut java_buttons = div().flex().flex_wrap().items_center().gap(px(6.));
+        for (index, profile) in java_profiles.iter().enumerate() {
+            let version_id = profile.version_id.clone();
+            let label = if p.java_mod_files > 0 {
+                format!("Play Java · {}", profile.version_id)
+            } else {
+                format!("Play original Java · {}", profile.version_id)
+            };
+            let mut java_button = button(
+                format!("pack-play-java-{index}"),
+                label,
+                Kind::Secondary,
+                &t,
+            );
+            if self.pack_busy || self.client.is_some() || self.starting_client.is_some() {
+                java_button = disabled(java_button);
+            } else {
+                let work = p.work.clone();
+                java_button = java_button.on_click(cx.listener(
+                    move |this, _: &ClickEvent, _, cx| {
+                        this.play_java_pack(work.clone(), version_id.clone());
+                        cx.notify();
+                    },
+                ));
+            }
+            java_buttons = java_buttons.child(java_button);
         }
         let mut actions = Vec::new();
         if p.portable > 0 {
@@ -670,10 +686,18 @@ impl Launcher {
             cx.notify();
         }));
         buttons = buttons.child(play);
-        if p.pack.format == "instance" {
-            // Keep the Java fallback visible even when shared Modrinth metadata is ambiguous;
-            // it stays disabled until the exact local game/loader profile is identified.
-            buttons = buttons.child(play_java);
+        if p.pack.format == "instance" || p.pack.installed.is_some() {
+            // If shared Modrinth metadata has several loader profiles, offer an explicit choice.
+            if java_available {
+                buttons = buttons.child(java_buttons);
+            } else {
+                buttons = buttons.child(button(
+                    "pack-java-unavailable",
+                    "Java fallback unavailable",
+                    Kind::Ghost,
+                    &t,
+                ).tooltip("Run this Modrinth instance once so Nexora can identify its local version files."));
+            }
         }
         buttons = buttons.child(port).child(from).child(remove);
         let mut notes = vec![trf(
@@ -701,9 +725,15 @@ impl Launcher {
             ).into());
         }
         if p.pack.format == "instance" && p.pack.installed.is_none() {
-            notes.push(tr(
-                "The original Java launch is not enabled because Nexora could not safely identify the exact local Minecraft and loader profile for this instance. Newer Modrinth App versions keep that selection in their shared app database. Rust conversion can still continue; Nexora will not guess and launch a different profile.",
-            ).into());
+            if java_available {
+                notes.push(tr(
+                    "The Modrinth App database does not expose a selected profile JSON here, so Nexora lists matching local Java profiles above. Choose the exact profile shown in Modrinth App.",
+                ).into());
+            } else {
+                notes.push(tr(
+                    "Nexora cannot yet identify a local Java version profile for this instance. Run the exact instance once in Modrinth App so it installs its version, loader and libraries. Conversion can still continue, and Nexora will not guess a profile.",
+                ).into());
+            }
         } else if p.pack.format != "instance" && p.pack.installed.is_none() && p.java_mod_files > 0 {
             notes.push(tr(
                 "This import came from an archive and has no original installed Java folder to launch. Choose the installed Modrinth instance folder to enable the Java fallback.",
