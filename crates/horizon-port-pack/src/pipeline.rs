@@ -33,7 +33,12 @@ fn preserve_local_mod_jars(pack: &mut import::Pack, work: &Path, log: Log) -> Re
     for file in pack.files.iter_mut().filter(|file| file.kind() == "mods" && file.jar.is_some()) {
         let source = file.jar.take().expect("filtered source jar");
         let name = file.file_name();
-        if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\\\', ':', '\\0']) {
+        let safe_name = Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
+            && !name.is_empty()
+            && name != "."
+            && name != ".."
+            && !name.contains(':');
+        if !safe_name {
             return Err(format!("{}: unsafe mod jar filename {name:?}", file.path));
         }
         let metadata = fs::metadata(&source).map_err(|e| format!("{}: {e}", source.display()))?;
