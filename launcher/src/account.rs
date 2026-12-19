@@ -1003,9 +1003,8 @@ impl Accounts {
         self.play_as_with(store, who, false)
     }
 
-    /// [`Self::play_as`], where `offline_without_owner` (the window's hidden developer option,
-    /// `backend::Settings::dev_offline`) lets an offline name play without an account that owns
-    /// the game.
+    /// [`Self::play_as`], for legacy account-aware integrations that explicitly permit offline
+    /// names without an owning account. The desktop launcher uses [`Self::play_offline`] instead.
     pub fn play_as_with(
         &mut self,
         store: &dyn SecretStore,
@@ -1232,11 +1231,8 @@ pub fn launch(
     }
 }
 
-/// The owner gate before the game starts. The player's explicit offline single-player setting
-/// (`backend::Settings::dev_offline`, `offline_without_owner`) allows local play when no owning
-/// account is available: the game starts without an authenticated session or owner. Downloads
-/// never come through here: `backend::download_for_owner` asks [`launch`] itself, so this option
-/// never downloads Minecraft's client files.
+/// Legacy account-aware owner-gate helper. The desktop launcher does not call it; that launcher
+/// starts local identities directly and does not request an authenticated session.
 pub fn launch_for_game(
     ep: &Endpoints,
     client_id: Option<&str>,
