@@ -275,9 +275,12 @@ pub fn modlist(list: &Value) -> Result<Pack, String> {
 /// folder of jars: the jars on disk, hashed.
 fn instance(dir: &Path) -> Result<Pack, String> {
     let mut pack = Pack {
-        name: dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
+        name: fs::read_to_string(dir.join("profile.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|value| value["name"].as_str().map(str::to_owned))
+            .filter(|name| !name.trim().is_empty())
+            .or_else(|| dir.file_name().map(|n| n.to_string_lossy().into_owned()))
             .unwrap_or_default(),
         format: "instance".into(),
         ..Pack::default()
