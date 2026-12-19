@@ -1930,7 +1930,7 @@ impl Launcher {
         let n = t.night;
         let page_label = match self.page {
             Page::Play => "Home",
-            Page::Mods => "Discover",
+            Page::Mods => "Mods",
             Page::Servers => "Servers",
             Page::Versions => "Versions",
             Page::Notes => "Patch notes",
@@ -2059,7 +2059,7 @@ impl Launcher {
             navigation = navigation.child(
                 shell::nav_item(
                     format!("side-nav-{label}"),
-                    tr(label).as_ref(),
+                    tr(label),
                     icon,
                     self.page == page,
                     &t,
