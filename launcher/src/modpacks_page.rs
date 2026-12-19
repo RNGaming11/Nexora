@@ -56,23 +56,35 @@ impl Launcher {
                 self.packs.retain(|p| p.slug != pack.slug);
                 self.packs.push(*pack);
                 self.packs.sort_by_key(|p| p.title().to_ascii_lowercase());
+                // A port is an instance in the sidebar as soon as its work folder exists.
+                self.reload_instances();
             }
             Err(e) => self.pack_error = Some(e),
         }
     }
 
     fn choose_pack(&mut self, folder: bool, cx: &mut Context<Self>) {
+        // Use the currently prepared Nexora build's tables when available, so content
+        // templates are checked against the exact Rust game this profile will play.
+        let resources = self
+            .selected()
+            .filter(|tag| backend::is_prepared(tag))
+            .map(|tag| backend::resources(tag));
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: !folder,
             directories: folder,
             multiple: false,
-            prompt: Some(tr("Import").into()),
+            prompt: Some(tr("Create Rust instance").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(mut paths))) = paths.await {
                 if let Some(path) = paths.pop() {
                     let _ = this.update(cx, |this, cx| {
-                        this.pack_job(move |log| modpacks::import(&path, log));
+                        // Import, inspect, fetch and carry over supported content in one pass.
+                        // The imported pack becomes its own native Rust profile automatically.
+                        this.pack_job(move |log| {
+                            modpacks::import_and_port(&path, resources.as_deref(), log)
+                        });
                         cx.notify();
                     });
                 }
@@ -167,18 +179,20 @@ impl Launcher {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .child(pick("import-file", "Import a pack file…", false))
-            .child(pick("import-folder", "Import an instance folder…", true))
+            .child(pick("create-rust-from-pack", "From a modpack file…", false))
+            .child(pick("create-rust-from-instance", "From a Java instance folder…", true))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(tr(
-                ".mrpack (Modrinth), .zip (CurseForge), or a Prism, MultiMC or CurseForge instance. \
-                 Horizon ports what it can on this computer, from your own downloads, and plays \
-                 the pack as its own profile. Nothing is uploaded or shared.",
+                "Choose a Modrinth .mrpack, CurseForge .zip, or an installed Java instance folder. \
+                 Nexora imports it, checks the mods, and automatically creates a separate native Rust \
+                 profile with the content and assets this build can carry over. Java mod code is not \
+                 executed by the Rust game; the coverage report shows what is supported and what is missing. \
+                 Everything stays on this computer.",
             )));
         let mut page = div()
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(section_title("Your modpacks", "archive", &t))
+            .child(section_title("Create a Rust instance", "archive", &t))
             .child(actions);
         if busy || !self.pack_log.is_empty() {
             page = page.child(self.pack_log_plate(&t));
@@ -194,7 +208,7 @@ impl Launcher {
         }
         if self.packs.is_empty() {
             return page.child(text(theme::CAPTION).text_color(t.muted).child(tr(
-                "No modpack imported yet: import one, or find one below.",
+                "No Rust profile yet. Choose a modpack file or an installed Java instance above.",
             )));
         }
         if self.packs.len() > 1 {
@@ -368,12 +382,12 @@ impl Launcher {
             }));
         }
         let port_label = if p.indexed_resources == 0 {
-            trf("Port {count} mods", &[("count", &p.portable.to_string())])
+            trf("Port {count} more supported mods", &[("count", &p.portable.to_string())])
         } else if p.portable == 0 {
             format!("Get {} resource packs", p.indexed_resources)
         } else {
             format!(
-                "Port {} mods + {} resource packs",
+                "Port {} supported mods + {} resource packs",
                 p.portable, p.indexed_resources
             )
         };
@@ -432,9 +446,11 @@ impl Launcher {
         }));
         buttons = buttons.child(play).child(port).child(from).child(remove);
         let mut notes = vec![trf(
-            "Port gets the jars of the {count} mods this computer can port today (content with data \
-             and assets only) from the pack's own links, Modrinth, or your folder, and carries \
-             them over. The ports stay here, in {folder}.",
+            "Nexora carries over supported content mods (data and assets) from the pack's links, \
+             Modrinth, or a folder you choose. Java code mods such as machines, custom behaviours, \
+             and Java-only screens do not run in the Rust game unless they have a native Rust port. \
+             The report below shows each mod's status. All files and generated Rust profiles stay \
+             on this computer, in {folder}.",
             &[
                 ("count", &p.portable.to_string()),
                 ("folder", &short(&p.work)),
