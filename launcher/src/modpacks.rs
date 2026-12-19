@@ -278,7 +278,8 @@ pub fn carried(work: &Path) -> Vec<PathBuf> {
 }
 
 /// Copies player-owned data from an installed Java profile without moving or modifying it.
-/// Java-only configs and code mods are deliberately not copied into the Rust profile.
+/// Java-only config and script folders are retained separately; they are never activated as Rust
+/// configuration or executed by the Rust game.
 fn copy_profile_data(source: &Path, work: &Path, log: Log) {
     if !source.is_dir() {
         return;
@@ -313,6 +314,23 @@ fn copy_profile_data(source: &Path, work: &Path, log: Log) {
             }
         }
     }
+
+    // These folders may contain important Java-mod settings, scripts and shader configuration.
+    // Keep them with the imported profile, but outside the Rust game's active config directories.
+    let compatibility = work.join("compatibility-data");
+    for folder in ["config", "defaultconfigs", "kubejs", "scripts", "shaderpacks"] {
+        let from = game.join(folder);
+        let to = compatibility.join(folder);
+        if from.is_dir() && !to.exists() {
+            match copy_profile_tree(&from, &to) {
+                Ok(()) => copied.push(format!("compatibility-data/{folder}")),
+                Err(e) => log(format!(
+                    "Could not preserve compatibility data {folder}: {e}"
+                )),
+            }
+        }
+    }
+
     if !copied.is_empty() {
         log(format!("Copied player data: {}", copied.join(", ")));
     }
