@@ -1,16 +1,19 @@
 # Microsoft account sign-in and online-mode play
 
 Nexora signs players in with their Microsoft account in the launcher and joins online-mode
-(authenticated) servers like vanilla 26.3 does. The launcher plays only with an account that owns
-Minecraft: Java Edition ([the owner gate](#the-owner-gate)); offline names, LAN and offline-mode
-servers play behind it. This note is the design, the status of each part and what the Nexora maintainer has to
-register.
+(authenticated) servers like vanilla 26.3 does. An account that owns Minecraft: Java Edition is
+required for authenticated online play and the gated client-download flow. The launcher also has
+an explicit offline single-player mode that uses the player's already-installed, checksum-verified
+game files and creates no authenticated session. This note is the design, the status of each part
+and what the Nexora maintainer has to register.
 
 ## What the Nexora maintainer must register
 
 Nothing below can be done by an agent: the app registrations must belong to the Nexora project owner. A build without
-the client ID can't sign in, so its launcher can't start the game ("This build of the launcher has
-no Microsoft sign-in"); release builds have it only after the repository variable is configured.
+the client ID can't sign in, so it cannot start authenticated online play or use the owner-gated
+client-download flow. Its local offline single-player path remains available when the required
+game files are already installed. Release builds have sign-in only after the repository variable
+is configured.
 
 1. **Azure app registration** (https://portal.azure.com → Microsoft Entra ID → App registrations →
    New registration):
@@ -72,11 +75,11 @@ Decided 2026-10-27 (Ludovic, after a modder's suggestion): like other launchers,
 launcher starts the game only while an account in it owns Java Edition. Offline play stays
 possible; the launcher just doesn't offer it on its own.
 
-- **Play needs an owner.** Every Play (Home, instances and packs, `horizon-launcher play`,
-  `modpack play`, the MCP's `play`) asks `account::launch` first. It asks the Minecraft services
-  again for each account, the selected one first, until one owns the game: the token renewal
-  (below) if due, then entitlements and profile. Without an owner the game doesn't start and Play
-  says "Sign in with a Microsoft account that owns Minecraft: Java Edition to play", with Sign in.
+- **Authenticated Play needs an owner.** Online-mode play and owner-gated client downloads ask
+  `account::launch` first. It asks the Minecraft services again for each account, the selected one
+  first, until one owns the game: the token renewal (below) if due, then entitlements and profile.
+  Without an owner, online-mode play is refused and Nexora offers sign-in or the explicit offline
+  single-player option.
 - **The window says it once.** A player without an owner (one who played offline until now) sees
   the gate's screen once when the launcher opens: why Nexora needs the account ("like other
   launchers"), that worlds, offline names and settings stay where they are, and Sign in, which shows
@@ -86,12 +89,30 @@ possible; the launcher just doesn't offer it on its own.
   (`owns`), so no plain file can say yes. With no network (or a sign-in that can't be renewed) the
   last answer stands: being offline never blocks a player who passed before, and the game starts
   without a session, offline. An answer of "doesn't own" (or no profile) blocks at once.
-- **Offline names play behind an owner.** They can be added and played only while an owning
-  account is signed in. Signing the last one out keeps them, and they play again once one is back.
+- **Offline single-player is explicit.** Settings → Account → Offline single-player, or
+  "Continue offline" on the owner screen, enables a local offline identity without an authenticated
+  session. The Rust client may only reuse a checksum-matching client JAR from an existing install;
+  if it is missing, preparation stops instead of downloading it. The launcher may still fetch
+  official, checksum-verified preparation dependencies such as the server-side data JAR or a Java
+  runtime. This option does not authenticate the player or bypass online-mode server checks.
 - **Who isn't affected:** the game binary itself (`horizon-client`, `horizon-ctl launch`, the
-  harnesses, CI), the dedicated server and `horizon-server`, the website. There is no bypass flag:
-  the launcher's tests use accounts in a memory store (`MemoryStore`, and `HORIZON_NO_KEYCHAIN`
-  for the CLI and MCP tests, which then have no owner).
+  harnesses, CI), the dedicated server and `horizon-server`, the website. Offline mode is a
+  client-side no-session choice; it does not manufacture account tokens or change the server's
+  online-mode authentication. The launcher's tests use accounts in a memory store (`MemoryStore`,
+  and `HORIZON_NO_KEYCHAIN` for the CLI and MCP tests, which then have no owner).
+
+## Preparing from an existing installation
+
+The Play page's **From my install** action is available without signing in. It searches the selected
+Minecraft folder and known launcher folders (including the official launcher and Modrinth App),
+then accepts only client JARs whose checksum matches the version lock. It does not fetch a missing
+client JAR. If the matching client is absent, it stops and asks the player to install that exact
+version through a launcher they already use.
+
+Preparation can still fetch official supporting artifacts used by the Rust build process, including
+the server-side data JAR and a compatible Java runtime, from the URLs in the installed version's
+official metadata. These are not used to launch a Java client. **Download and prepare** remains a
+separate, owner-gated action for downloading the Minecraft client and its assets from Mojang.
 
 ## Downloading the game for an owner
 
