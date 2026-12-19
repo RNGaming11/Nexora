@@ -1,9 +1,9 @@
-//! Java mods (Fabric, NeoForge, Forge) from the browser (docs/mod-browser.md). Horizon doesn't
-//! run their code; it ports what they carry (blocks, items, recipes, loot, tags, worldgen) with
-//! `horizon-port-pack`. Before a mod is offered for install its jar is downloaded (checked as
-//! every download is), carried over and its classes read (`horizon_port_pack::check`): the
-//! verdict (Works, Partly, Doesn't run) and the lists of what ports and what doesn't come from
-//! that, and are kept per file so a jar is checked once.
+//! Java mods (Fabric, NeoForge, Forge) from the browser (docs/mod-browser.md). The Rust game
+//! doesn't execute their code yet; it ports supported data/assets (blocks, items, recipes, loot,
+//! tags, worldgen) with `horizon-port-pack`. Before a mod is offered for install its jar is
+//! downloaded (checked as every download is), carried over and its classes read
+//! (`horizon_port_pack::check`): the verdict (Works, Partly, Doesn't run) and the lists of what
+//! ports and what doesn't come from that, and are kept per file so a jar is checked once.
 //!
 //! Installing copies the carried-over folder mod into `horizon-mods/<mod id>/` beside
 //! `options.txt` and turns it on in `horizon-mods.txt`, where the game's Options > Mods reads it.
