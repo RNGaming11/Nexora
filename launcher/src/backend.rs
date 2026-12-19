@@ -1515,6 +1515,44 @@ fn python() -> Option<&'static str> {
     candidates.iter().copied().find(|p| found(p, "--version"))
 }
 
+/// The 1.21.1 ProGuard and data-generator pipeline uses Python 3.10 syntax.
+fn python_3_10() -> Option<(&'static str, bool)> {
+    let candidates: &[&'static str] = if cfg!(windows) {
+        &["py", "python"]
+    } else {
+        &["python3", "python"]
+    };
+    for program in *candidates {
+        let py_launcher = program == "py";
+        let mut command = crate::process::command(program);
+        if py_launcher {
+            command.arg("-3");
+        }
+        let Ok(output) = command.arg("--version").output() else {
+            continue;
+        };
+        if !output.status.success() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&output.stdout).to_string()
+            + &String::from_utf8_lossy(&output.stderr);
+        let Some(version) = text.split_whitespace().last() else {
+            continue;
+        };
+        let mut parts = version.split('.');
+        let Some(major) = parts.next().and_then(|part| part.parse::<u32>().ok()) else {
+            continue;
+        };
+        let Some(minor) = parts.next().and_then(|part| part.parse::<u32>().ok()) else {
+            continue;
+        };
+        if (major, minor) >= (3, 10) {
+            return Some((program, py_launcher));
+        }
+    }
+    None
+}
+
 /// How a version's resources are prepared.
 pub enum Preparer {
     /// horizon-prepare, linked into the launcher: the version ships the same preparer sources.
@@ -2042,13 +2080,21 @@ data JAR or a matching Java runtime."
             .map(|(_, dir)| dir),
     );
     set_prepare_step(PrepareStep::Java);
-    let java_home = java(
-        major,
-        !horizon_prepare::exporters::available(&dir),
-        &games,
-        &manifest,
-        log,
-    )?;
+    let java_home = if version == "1.21.1" {
+        horizon_prepare::java::find(major, &[])
+            .map(|jdk| jdk.home())
+            .map_err(|error| format!(
+                "Minecraft 1.21.1 resource preparation needs a full JDK {major} (including javac) for the official mapping remapper. {error}"
+            ))?
+    } else {
+        java(
+            major,
+            !horizon_prepare::exporters::available(&dir),
+            &games,
+            &manifest,
+            log,
+        )?
+    };
     let jar = data_dir()
         .join("server-jars")
         .join(format!("{version}.jar"));
@@ -2070,6 +2116,36 @@ data JAR or a matching Java runtime."
         fs::write(&partial, body)
             .and_then(|_| fs::rename(&partial, &jar))
             .map_err(|e| e.to_string())?;
+    }
+    // Minecraft 1.21.1 is obfuscated. It must use the dedicated mapping-aware
+    // preparation script, not the generic horizon-prepare path for unobfuscated releases.
+    if version == "1.21.1" {
+        let Some((python, py_launcher)) = python_3_10() else {
+            return Err(
+                "Minecraft 1.21.1 preparation needs Python 3.10 or newer. Install Python and retry."
+                    .into(),
+            );
+        };
+        let script = dir.join("tools/prepare_1_21_1.py");
+        if !script.is_file() {
+            return Err(format!(
+                "The installed 1.21.1 build is missing its mapping-aware preparation tools ({}). Rebuild and reinstall the local 1.21.1 package.",
+                script.display()
+            ));
+        }
+        let mut cmd = Command::new(python);
+        if py_launcher {
+            cmd.arg("-3");
+        }
+        with_java(&mut cmd, &java_home);
+        cmd.current_dir(&dir)
+            .args(["-u", "tools/prepare_1_21_1.py"])
+            .arg("--minecraft-dir")
+            .arg(&minecraft)
+            .arg("--server-jar")
+            .arg(&jar)
+            .env("HORIZON_VERSIONS", dir.join(".local/minecraft"));
+        return Ok((Preparer::Process(cmd), minecraft));
     }
     if let Some(binary) = binary {
         if horizon_prepare::sources_sha256(&dir.join(PREPARER_CRATE)).as_deref()
