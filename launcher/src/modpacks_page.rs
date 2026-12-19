@@ -261,7 +261,7 @@ impl Launcher {
             .child(pick("create-rust-from-pack", "From a modpack file…", false))
             .child(pick("create-rust-from-instance", "Browse for an instance folder…", true))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(tr(
-                "Nexora checks the default Modrinth App profiles automatically. You can also choose a Modrinth, Prism, MultiMC or other installed instance folder, or import a .mrpack / CurseForge .zip. This creates a separate Rust profile inside Nexora; the original profile remains Java and Modrinth will still launch Java. To play the converted profile, select it in Nexora's Instances sidebar and press Play. Modrinth App cannot launch Nexora's native Rust client. Worlds and player settings are copied; supported content is ported, while Java code mods need native Rust ports. The coverage report shows what carries over.",
+                "Nexora checks the default Modrinth App profiles automatically. You can also choose a Modrinth, Prism, MultiMC or other installed instance folder, or import a .mrpack / CurseForge .zip. This creates a separate Rust profile inside Nexora; the original profile remains Java and Modrinth will still launch Java. To play the converted profile, select it in Nexora's Instances sidebar and press Play. Modrinth App cannot launch Nexora's native Rust client. Worlds and player settings are copied; original Java mod JARs and config are retained separately, and supported content is ported. Java code does not execute in this build yet. The planned JVM compatibility path and native Rust porting approach are documented separately. The coverage report shows what carries over.",
             )));
         let mut page = div()
             .flex()
