@@ -107,10 +107,17 @@ are copied into `compatibility-data/`, separate from the Rust game's active sett
 data-tier content is still carried into Rust-native content mods. The launcher reports how many
 original JARs it retained and states that Java code is not being executed.
 
-**Not implemented:** there is no JVM compatibility worker, no Fabric/Quilt/Forge/NeoForge adapter,
-no Java-facing Minecraft API facade, and no Java-to-Rust gameplay bridge. Therefore Java code mods,
-Mixins, Java screens and Java behaviours do not run in this build. Preserving their JARs is a
-safeguard for future compatibility, not a compatibility claim.
+The new `horizon-java-bridge` crate now defines the Rust-side protocol contract: versioned
+length-prefixed frames, a 1 MiB message limit, typed loader/mod/event/capability messages, and
+profile-relative JAR-path plus SHA-256 validation. Its tests cover framing, protocol mismatch,
+oversized input and path traversal. This is reusable protocol code, not a running compatibility
+host.
+
+**Not implemented:** there is still no JVM worker process, no NeoForge 21.1.x loader adapter, no
+Java-facing Minecraft class/API facade, and no Java-to-Rust gameplay implementation. The protocol
+crate does not launch Java or execute mod code. Therefore Java code mods, Mixins, Java screens and
+Java behaviours do not run in this build. Preserving their JARs and defining the bridge contract are
+preparatory steps, not a compatibility claim.
 
 The Rust client's Minecraft-version port is a separate requirement. A mod loader or bridge must not
 be advertised for a game version until that version is playable in the Rust client and its matching
