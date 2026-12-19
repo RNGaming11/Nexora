@@ -305,6 +305,16 @@ fn instance(dir: &Path) -> Result<Pack, String> {
         }
     }
     let game = game_dir(dir)?;
+    if pack.minecraft.is_empty() || pack.loader.is_empty() {
+        let (minecraft, loader, loader_version) = detect_instance_version(dir, &game);
+        if pack.minecraft.is_empty() {
+            pack.minecraft = minecraft;
+        }
+        if pack.loader.is_empty() {
+            pack.loader = loader;
+            pack.loader_version = loader_version;
+        }
+    }
     let mods = if game.join("mods").is_dir() {
         game.join("mods")
     } else {
@@ -336,6 +346,113 @@ fn instance(dir: &Path) -> Result<Pack, String> {
         }
     }
     Ok(pack)
+}
+
+/// Reads the selected Minecraft and loader from the installed version JSON inside a
+/// Modrinth App profile. The profile folder itself remains untouched.
+fn detect_instance_version(
+    profile: &Path,
+    game: &Path,
+) -> (String, String, String) {
+    let mut metadata = Vec::new();
+    for path in [profile.join("profile.json"), game.join("profile.json")] {
+        if let Ok(text) = fs::read_to_string(path) {
+            if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                metadata.push(value);
+            }
+        }
+    }
+    let mut minecraft = String::new();
+    for value in &metadata {
+        for key in ["game_version", "gameVersion", "minecraft_version", "minecraftVersion"] {
+            if let Some(version) = value.get(key).and_then(Value::as_str) {
+                if !version.is_empty() {
+                    minecraft = version.to_owned();
+                    break;
+                }
+            }
+        }
+        if !minecraft.is_empty() {
+            break;
+        }
+    }
+
+    let mut candidates = Vec::new();
+    if let Ok(entries) = fs::read_dir(game.join("versions")) {
+        for entry in entries.flatten() {
+            let folder = entry.path();
+            if !folder.is_dir() {
+                continue;
+            }
+            let id = entry.file_name().to_string_lossy().into_owned();
+            let json = folder.join(format!("{id}.json"));
+            let Ok(text) = fs::read_to_string(json) else {
+                continue;
+            };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else {
+                continue;
+            };
+            let inherited = value
+                .get("inheritsFrom")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
+            let version = if !inherited.is_empty() {
+                inherited
+            } else {
+                let id = value.get("id").and_then(Value::as_str).unwrap_or(&id);
+                id.split('-')
+                    .next()
+                    .filter(|s| s.starts_with("1.") && s.contains('.'))
+                    .unwrap_or("")
+                    .to_owned()
+            };
+            let mut loader = (String::new(), String::new());
+            for library in value["libraries"].as_array().into_iter().flatten() {
+                let Some(name) = library["name"].as_str() else {
+                    continue;
+                };
+                for (coordinate, kind) in [
+                    ("net.neoforged:neoforge:", "neoforge"),
+                    ("net.minecraftforge:forge:", "forge"),
+                    ("net.fabricmc:fabric-loader:", "fabric"),
+                    ("org.quiltmc:quilt-loader:", "quilt"),
+                ] {
+                    if let Some(found) = name.strip_prefix(coordinate) {
+                        loader = (kind.to_owned(), found.split(':').next().unwrap_or("").to_owned());
+                        break;
+                    }
+                }
+                if !loader.0.is_empty() {
+                    break;
+                }
+            }
+            if loader.0.is_empty() {
+                let id = value.get("id").and_then(Value::as_str).unwrap_or(&id).to_ascii_lowercase();
+                let kind = if id.contains("neoforge") {
+                    "neoforge"
+                } else if id.contains("forge") {
+                    "forge"
+                } else if id.contains("fabric") {
+                    "fabric"
+                } else if id.contains("quilt") {
+                    "quilt"
+                } else {
+                    ""
+                };
+                loader.0 = kind.to_owned();
+            }
+            candidates.push((!loader.0.is_empty(), version, loader.0, loader.1));
+        }
+    }
+    candidates.sort_by_key(|candidate| !candidate.0);
+    if let Some((_, found_minecraft, loader, loader_version)) = candidates.into_iter().next() {
+        if minecraft.is_empty() {
+            minecraft = found_minecraft;
+        }
+        return (minecraft, loader, loader_version);
+    }
+    (minecraft, String::new(), String::new())
 }
 
 /// Resolve the game root for both mod and resource-pack instance imports.
@@ -407,6 +524,28 @@ mod tests {
             p.overrides,
             BTreeMap::from([("config".into(), 2), ("kubejs".into(), 1)])
         );
+    }
+
+    #[test]
+    fn detects_modrinth_instance_game_and_loader_version() {
+        let root = std::env::temp_dir().join(format!(
+            "horizon-modrinth-version-{}",
+            std::process::id()
+        ));
+        let versions = root.join("versions/neoforge-21.1.259");
+        fs::create_dir_all(root.join("mods")).unwrap();
+        fs::create_dir_all(&versions).unwrap();
+        fs::write(
+            versions.join("neoforge-21.1.259.json"),
+            r#"{"id":"neoforge-21.1.259","inheritsFrom":"1.21.1","libraries":[{"name":"net.neoforged:neoforge:21.1.259"}]}"#,
+        )
+        .unwrap();
+        let pack = instance(&root).unwrap();
+        assert_eq!(
+            (pack.minecraft.as_str(), pack.loader.as_str(), pack.loader_version.as_str()),
+            ("1.21.1", "neoforge", "21.1.259")
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
