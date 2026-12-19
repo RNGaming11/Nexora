@@ -316,14 +316,15 @@ inspected:
 └── coverage.json, coverage.md
 ```
 
-**Status.** `import`, `inventory`, `fetch`, `carry` and `report` run today, and `port` runs
-them all for what a player's machine can port (content mods of the data tier), as the
-launcher's "Import modpack" does:
+**Status.** `import`, `inventory`, `fetch`, `carry` and `report` run today. `port` retains
+all available client-side Java mod JARs, then carries over the content mods of the data tier that
+the Rust game supports today. Preserving a Java JAR does **not** mean its code is executing: the
+Java compatibility runtime is not implemented yet.
 
 ```
 cargo run -p horizon-port-pack -- import ~/Downloads/pack.mrpack ~/.horizon/ports/pack
 cargo run -p horizon-port-pack -- inventory ~/.horizon/ports/pack     # --offline reuses modrinth.json
-cargo run -p horizon-port-pack -- fetch ~/.horizon/ports/pack         # the portable mods' jars, or name them
+cargo run -p horizon-port-pack -- fetch ~/.horizon/ports/pack         # all client-side Java mod jars; JARs are checksum-verified
 #   --from <folder>: copy the player's own jars (an installed instance, a downloads folder)
 cargo run -p horizon-port-pack -- carry ~/.horizon/ports/pack         # content mods with a jar, or name them
 #   --resources <prepared root>: only templates Horizon's tables have
@@ -370,13 +371,17 @@ Nether Structures are Partly; Sodium and GeckoLib don't run (Mixins, renderers, 
 Fabric API doesn't run (its id has a dash, which content mods can't use). A check takes 0.2 s to
 3 s, and 24 s for Compressed Blocks (18 MB, 9,360 recipes, writing the carry dominates).
 
-`fetch` gets each jar the player's way, never from us: copied from a folder they have (matched
-by SHA-1, or through a CurseForge app instance's `minecraftinstance.json`), else downloaded from
-the link the pack itself gives (a `.mrpack`'s, on the format's hosts only) or, for a CurseForge
-pack, the same file on Modrinth's public CDN, found by its SHA-1. A jar is kept only when its
-hash matches. A file only CurseForge has is listed as "CurseForge downloads coming soon" (its API
-needs a paid key; Ludovic, 2026-10-22), with the player's installed instance as the way round it.
-`<work>/fetch.json` says what happened to each file. On All the Mods 10 8.3's CurseForge zip
+`fetch` gets every client-side mod JAR the player's way, not just the data-tier mods: copied
+from a folder they have (matched by SHA-1, or through a CurseForge app instance's
+`minecraftinstance.json`), else downloaded from the link the pack itself gives (a `.mrpack`'s,
+on the format's hosts only) or, for a CurseForge pack, the same file on Modrinth's public CDN,
+found by its SHA-1. A jar is kept only when its hash matches. Imported installed-instance JARs
+are copied into `<work>/jars/`, so the converted profile no longer depends on the original
+launcher folder. A file only CurseForge has is listed as "CurseForge downloads coming soon"
+(its API needs a paid key), with the player's installed instance as the way round it.
+`<work>/fetch.json` says what happened to each file. The Rust carry step still selects only
+supported data-tier content; Java code, Mixins and loader hooks remain preserved but inactive
+until the compatibility runtime is built. On All the Mods 10 8.3's CurseForge zip
 (2026-10-17): of the 54 data-tier content mods, 42 come from Modrinth's CDN (84 MB) and 12 need
 the key or the instance; `port` then carries the 42 over (0 ported, 42 partial: the harness is a
 dev step).
