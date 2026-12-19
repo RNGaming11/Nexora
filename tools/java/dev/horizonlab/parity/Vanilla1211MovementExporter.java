@@ -11,6 +11,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BedBlock;
@@ -33,6 +35,37 @@ public final class Vanilla1211MovementExporter {
         }
     }
 
+    /**
+     * Match Horizon's state-table format: "id"/"properties", not the
+     * "Name"/"Properties" keys used by Minecraft 1.21.1's NBT codec.
+     */
+    private static Tag encodeState(BlockState state) {
+        Tag raw = BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow();
+        if (raw instanceof StringTag) return raw;
+        if (!(raw instanceof CompoundTag source)) {
+            throw new IllegalStateException("Unexpected encoded block state: " + raw);
+        }
+
+        Tag rawName = source.get("Name");
+        if (!(rawName instanceof StringTag)) rawName = source.get("id");
+        if (!(rawName instanceof StringTag name)) {
+            throw new IllegalStateException("Encoded block state is missing its name: " + source);
+        }
+
+        CompoundTag normalized = new CompoundTag();
+        normalized.putString("id", name.getAsString());
+
+        Tag rawProperties = source.get("Properties");
+        if (rawProperties == null) rawProperties = source.get("properties");
+        if (rawProperties != null) {
+            if (!(rawProperties instanceof CompoundTag properties)) {
+                throw new IllegalStateException("Encoded block-state properties are not a compound: " + source);
+            }
+            if (!properties.isEmpty()) normalized.put("properties", properties.copy());
+        }
+        return normalized;
+    }
+
     private static void export(Path directory) throws Exception {
         var movementFields = new Field[FIELDS.length];
         for (int index = 0; index < FIELDS.length; index++) {
@@ -42,7 +75,7 @@ public final class Vanilla1211MovementExporter {
         var states = new ListTag();
         var defaults = new CompoundTag();
         for (var state : Block.BLOCK_STATE_REGISTRY) {
-            states.add(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow());
+            states.add(encodeState(state));
             if (state == state.getBlock().defaultBlockState()) {
                 defaults.putInt(
                     BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),
