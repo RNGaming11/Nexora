@@ -920,7 +920,21 @@ fn resources_at(dir: &Path) -> PathBuf {
 const RESOURCES_MANIFEST: &str = "horizon-resources.json";
 
 pub fn is_prepared(tag: &str) -> bool {
-    resources(tag).join(RESOURCES_MANIFEST).exists()
+    let dir = version_dir(tag);
+    let root = resources_at(&dir);
+    if !root.join(RESOURCES_MANIFEST).is_file() {
+        return false;
+    }
+    if game_version_at(&dir) == "1.21.1" {
+        return [
+            "player-float-ids.json",
+            "damage-catalog.json",
+            "damage-tags.json",
+        ]
+        .iter()
+        .all(|name| root.join(name).is_file());
+    }
+    true
 }
 
 /// Checks the target-specific files before starting a 1.21.1 session. Other game versions keep
@@ -945,6 +959,21 @@ pub fn client_preflight(tag: &str) -> Result<(), String> {
             "Minecraft 1.21.1 cannot start: its prepared runtime resources are missing ({}). Prepare this Nexora version again.",
             manifest.display()
         ));
+    }
+
+    let resource_root = resources(tag);
+    for name in [
+        "player-float-ids.json",
+        "damage-catalog.json",
+        "damage-tags.json",
+    ] {
+        let path = resource_root.join(name);
+        if !path.is_file() {
+            return Err(format!(
+                "Minecraft 1.21.1 runtime resources are outdated: missing {}. Run Prepare for this Nexora version again.",
+                path.display()
+            ));
+        }
     }
 
     Ok(())
