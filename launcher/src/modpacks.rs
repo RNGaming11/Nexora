@@ -258,7 +258,7 @@ fn copy_profile_data(source: &Path, work: &Path, log: Log) {
     let game = [".minecraft", "minecraft", "."]
         .iter()
         .map(|part| source.join(part))
-        .find(|dir| dir.join("mods").is_dir() || dir.join("resourcepacks").is_dir())
+        .find(|dir| dir.join("mods").is_dir() || dir.join("resourcepacks").is_dir() || dir.join("versions").is_dir())
         .unwrap_or_else(|| source.to_path_buf());
     let home = profile_home(work);
     let mut copied = Vec::new();
