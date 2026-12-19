@@ -660,7 +660,6 @@ mod tests {
         );
     }
 
-    use super::*;
     #[test]
     fn palette_grows_across_word_widths_and_compacts_to_uniform() {
         let mut palette = PalettedContainer::uniform(Tag::Int(0), 4096, 4).unwrap();
