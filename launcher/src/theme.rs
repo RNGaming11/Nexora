@@ -129,7 +129,7 @@ impl Theme {
             well: c(p.well),
             bevel: c(p.bevel),
             lip: c(p.lip),
-            outline: c(p.outline),
+            outline: c(p.bevel),
             face: c(p.face),
             face_bevel: c(p.face_bevel),
             face_lip: c(p.face_lip),
