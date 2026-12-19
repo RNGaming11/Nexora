@@ -866,8 +866,11 @@ the self-drop tables it registers in code (step 4).
 - **not needed**: performance, library mapped to the API, pack tooling folded into the
   pipeline, client-ui built in.
 
-Plus the licence summary (how many ports could be published) and, for a pack, "playable?":
-whether every required content mod is ported or partial with its blocks and items present.
+Plus the licence summary (how many ports could be published) and a Rust coverage report. An
+imported profile can start the Rust game even when no Java mods have native ports; that does not
+make the Java code mods active. The report shows only the data and assets actually carried into
+Rust-native content, while Java behaviours remain unavailable until their compatibility adapter
+or native port exists.
 
 `horizon-port-pack report <work>` writes the per-mod rows and the class, tier and licence totals from the inventory, each mod's `carry-report.json`
 and its harness result. A data-tier mod is **ported** when its harness is green and nothing was
