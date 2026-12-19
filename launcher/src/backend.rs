@@ -3297,8 +3297,8 @@ pub struct Settings {
     /// The player has read what installing a native mod starts (`native_mods::needs_notice`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub native_mods_noticed: bool,
-    /// Explicit offline single-player mode: use an offline name and no authenticated session.
-    /// This never supplies an owner to Mojang downloads or changes online-mode server checks.
+    /// Allow local single-player without an owning Microsoft account. When no account session
+    /// exists, play has no authenticated session; this never supplies an owner to game downloads.
     /// Off by default, and absent from settings.json while off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dev_offline: bool,
