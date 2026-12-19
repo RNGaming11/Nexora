@@ -139,6 +139,9 @@ impl MotionResources {
         // tags, so absence must not prevent the client from starting.
         // Entries inside tags that do exist are still validated above.
         let tag = |name: &str| motion_tag_members(&built.tags, name);
+        log::info!(
+            "Nexora: motion-tag compatibility active; absent version-specific tags resolve to empty sets"
+        );
         let climbing = ClimbingRegistry::new(
             assets.registry,
             &tag("minecraft:trapdoors"),
