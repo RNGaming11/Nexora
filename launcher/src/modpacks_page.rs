@@ -622,7 +622,8 @@ impl Launcher {
         };
         let mut port = button("pack-port", port_label, Kind::Secondary, &t);
         let mut from = button("pack-from", "Use jars from my instance…", Kind::Ghost, &t);
-        if self.pack_busy || !p.can_port() {
+        let has_rust_content_to_port = p.portable > 0 || p.indexed_resources > 0;
+        if self.pack_busy || !p.can_port() || !has_rust_content_to_port {
             port = disabled(port);
             from = disabled(from);
         } else {
