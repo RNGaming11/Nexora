@@ -1035,6 +1035,20 @@ impl Accounts {
         Ok(())
     }
 
+    /// Selects a local offline player name without consulting the operating-system keychain.
+    pub fn play_offline(&mut self, name: &str) -> Result<(), String> {
+        let name = self.add_offline(name)?;
+        self.selected = None;
+        self.offline_selected = Some(name);
+        Ok(())
+    }
+
+    /// Selects the game's generated local player name.
+    pub fn play_game_name(&mut self) {
+        self.selected = None;
+        self.offline_selected = None;
+    }
+
     /// Keeps an offline name (once, in any case); returns it as kept.
     fn add_offline(&mut self, name: &str) -> Result<String, String> {
         let name = name.trim();
