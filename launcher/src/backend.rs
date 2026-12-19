@@ -1830,6 +1830,18 @@ impl MinecraftFrom {
     }
 }
 
+#[cfg(test)]
+mod minecraft_from_tests {
+    use super::MinecraftFrom;
+
+    #[test]
+    fn installed_files_never_fall_back_to_client_downloads() {
+        assert!(!MinecraftFrom::LocalOnly.may_download_game_files());
+        assert!(MinecraftFrom::Install.may_download_game_files());
+        assert!(MinecraftFrom::Mojang.may_download_game_files());
+    }
+}
+
 /// A preparation's steps, in the order they run, as Home names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PrepareStep {
@@ -1918,7 +1930,7 @@ pub fn preparer(
                         let not_found = sources::not_found(&version, &checked, minecraft);
                         if !from.may_download_game_files() {
                             return Err(format!(
-                                "{not_found}\n\nOffline preparation will not download Minecraft client files.                                  Launch this exact Minecraft {version} installation once in the official                                  Minecraft Launcher, then try again, or choose the folder containing its                                  .minecraft directory."
+                                "{not_found}\n\nThis path will not download Minecraft's client JAR. Launch Minecraft {version} once in the official Minecraft Launcher to install it locally, then retry. Nexora may still fetch official preparation dependencies such as the server-side data JAR or a matching Java runtime."
                             ));
                         }
                         download_for_owner(&pins, &own, &fetch, log).map_err(|e| not_found + &e)?;
@@ -3282,10 +3294,9 @@ pub struct Settings {
     /// The player has read what installing a native mod starts (`native_mods::needs_notice`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub native_mods_noticed: bool,
-    /// Developer options (hidden: seven clicks on the sidebar's launcher version reveal them):
-    /// offline names play without an account that owns the game, in the window only
-    /// (`account::Accounts::play_as_with`, `account::launch_for_game`). Never a download: the game still
-    /// comes from the player's own install. Off by default, and absent from the file while off.
+    /// Explicit offline single-player mode: use an offline name and no authenticated session.
+    /// This never supplies an owner to Mojang downloads or changes online-mode server checks.
+    /// Off by default, and absent from settings.json while off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dev_offline: bool,
 }
