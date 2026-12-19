@@ -33,7 +33,6 @@ mod mods_page;
 mod mods_project;
 mod multiplayer_page;
 mod new_instance;
-mod owner_page;
 mod packs_page;
 mod perf;
 mod plate;
@@ -227,9 +226,6 @@ struct Launcher {
     root_focus: FocusHandle,
     /// Local player names (no Microsoft account is used by this desktop launcher).
     accounts: Accounts,
-    /// Whether an account here owns the game, by the keychain's last answers (the owner gate);
-    /// none until the keychain has been read.
-    owner: Option<bool>,
     /// Play was refused (or Home's Sign in pressed): the owner gate's screen is open.
     /// Clicks on the sidebar's launcher version, and whether they revealed the developer options
     /// (`dev_options`) for this run.
@@ -443,7 +439,6 @@ impl Launcher {
                 }
                 accounts
             },
-            owner: None,
             dev_clicks: 0,
             dev_options: false,
             starting_client: None,
@@ -2355,11 +2350,9 @@ impl Launcher {
         let left = self.download_left();
         let steps = self.preparing.then(|| self.steps(&version, left));
 
-        // Local preparation is available without Microsoft sign-in. Only the separate
-        // Mojang-download action requires an account that owns the game.
-        let first = (!prepared && !self.preparing)
-            .then_some(self.owner_shown())
-            .flatten();
+        // The desktop launcher only prepares from local Minecraft files. It never downloads
+        // Minecraft client files or asks for a Microsoft account.
+        let first: Option<bool> = None;
         let no_install = self.settings.minecraft_dir.is_none();
         let resources_value = match first {
             _ if self.preparing => tr("Preparing…").to_string(),
@@ -2414,7 +2407,7 @@ impl Launcher {
             Some(false) => div().child(local_prepare),
             None => div().child(local_prepare),
         };
-        let owner = self.owner == Some(true);
+        let owner = false;
         let minecraft = self.settings.minecraft_dir.as_deref().map_or_else(
             || {
                 div()
@@ -3127,7 +3120,7 @@ impl Launcher {
         )
     }
 
-    /// Settings' Proxy row: the HTTP proxy every download and sign-in goes through, kept in
+    /// Settings' Proxy row: the HTTP proxy downloads and update checks go through, kept in
     /// `settings.json` and read back by `proxy.rs` on each request.
     fn proxy_row(&self, n: usize, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
@@ -3178,7 +3171,7 @@ impl Launcher {
             (false, Some(why)) => div().text_color(t.danger).child(why).into_any_element(),
             _ => div()
                 .child(
-                    "Downloads, sign-ins and updates go through this HTTP proxy \
+                    "Downloads and updates go through this HTTP proxy \
                      (http://host:port). Empty means none: HTTPS_PROXY is used instead when the \
                      launcher was started with one.",
                 )
