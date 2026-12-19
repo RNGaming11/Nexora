@@ -1647,6 +1647,7 @@ pub fn java_game_local(
     let mut local_runtimes = Vec::new();
     let mut runtime_roots = vec![
         minecraft_dir.join("runtime"),
+        minecraft_dir.join("java_versions"),
         game_dir.join("runtime"),
         game_dir.join("java"),
     ];
@@ -1656,10 +1657,14 @@ pub fn java_game_local(
             ancestor.join("java"),
             ancestor.join("meta").join("runtime"),
             ancestor.join("meta").join("java"),
+            ancestor.join("meta").join("java_versions"),
         ]);
     }
     for root in runtime_roots {
-        for runtime in crate::java::mojang_runtimes(&root) {
+        for runtime in crate::java::mojang_runtimes(&root)
+            .into_iter()
+            .chain(crate::java::modrinth_runtimes(&root))
+        {
             if !local_runtimes.iter().any(|found: &crate::java::Runtime| found.home == runtime.home) {
                 local_runtimes.push(runtime);
             }
