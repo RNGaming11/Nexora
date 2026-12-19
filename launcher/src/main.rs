@@ -1250,9 +1250,8 @@ impl Launcher {
         // A little earlier than the spawn: file times can be coarse.
         self.client_started =
             Some(std::time::SystemTime::now() - std::time::Duration::from_secs(2));
-        // What the resources lack (built-in packs, panorama, sounds) and the session (a network
-        // round trip when the token needs renewing) come first; `drain` starts the game when the
-        // session arrives.
+        // Complete locally available game resources before the process starts. No account
+        // session or token refresh is performed by this launcher.
         self.starting_client = Some(tag.clone());
         self.play_pressed = Some(Instant::now());
         let tx = self.tx.clone();
@@ -3230,7 +3229,6 @@ impl Launcher {
         horizon_launcher::proxy::announce(self.settings.proxy.clone());
     }
 
-    /// Settings' local player explanation. Account sign-in is not part of this launcher.
     /// Settings' local player explanation. Account sign-in is not part of this launcher.
     fn account_rows(&self, _cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
