@@ -136,14 +136,8 @@ impl Launcher {
     }
 
     fn play_pack(&mut self, work: PathBuf) {
-        // Never start a converted pack on a different Minecraft version: the native game
-        // and its content are version-specific.
-        let target = self
-            .packs
-            .iter()
-            .find(|p| p.work == work)
-            .map(|p| (p.pack.minecraft.clone(), p.title().to_string()))
-            .unwrap_or_default();
+        // A converted profile plays on the current Nexora game version, after supported data
+        // and assets have been carried over to the native format.
         let pack = self.instances.list.iter().find(|i| i.work == work);
         let Some(tag) = pack
             .and_then(|i| self.version_of(i))
@@ -152,16 +146,6 @@ impl Launcher {
         else {
             return;
         };
-        if !target.0.is_empty() {
-            let running = backend::game_version(&tag);
-            if running != target.0 {
-                self.pack_error = Some(format!(
-                    "{} targets Minecraft {}, but this Nexora build uses Minecraft {}. It cannot be played until the Rust client supports that version.",
-                    target.1, target.0, running
-                ));
-                return;
-            }
-        }
         if !self.can_start(&tag) {
             return;
         }
@@ -169,7 +153,6 @@ impl Launcher {
         self.starting_pack = Some(work);
         self.start_client(tag);
     }
-
     /// Reads the imported packs, once (the sidebar and the Modpacks tab both show them).
     pub(super) fn load_packs(&mut self) {
         if self.packs_loaded.is_none() {
