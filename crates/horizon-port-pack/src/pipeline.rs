@@ -25,12 +25,20 @@ pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Strin
 /// back into the source launcher. The source instance can then be moved or removed without
 /// losing the original jars. These jars are preserved for Java compatibility; the Rust game
 /// does not execute them yet.
-fn preserve_local_mod_jars(pack: &mut import::Pack, work: &Path, log: Log) -> Result<usize, String> {
+fn preserve_local_mod_jars(
+    pack: &mut import::Pack,
+    work: &Path,
+    log: Log,
+) -> Result<usize, String> {
     let jars = work.join("jars");
     fs::create_dir_all(&jars).map_err(|e| format!("{}: {e}", jars.display()))?;
     let mut retained = 0;
 
-    for file in pack.files.iter_mut().filter(|file| file.kind() == "mods" && file.jar.is_some()) {
+    for file in pack
+        .files
+        .iter_mut()
+        .filter(|file| file.kind() == "mods" && file.jar.is_some())
+    {
         let source = file.jar.take().expect("filtered source jar");
         let name = file.file_name();
         let safe_name = Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
@@ -51,7 +59,11 @@ fn preserve_local_mod_jars(pack: &mut import::Pack, work: &Path, log: Log) -> Re
         }
         let bytes = fs::read(&source).map_err(|e| format!("{}: {e}", source.display()))?;
         let sha1 = import::sha1_hex(&bytes);
-        if file.sha1.as_deref().is_some_and(|expected| !expected.eq_ignore_ascii_case(&sha1)) {
+        if file
+            .sha1
+            .as_deref()
+            .is_some_and(|expected| !expected.eq_ignore_ascii_case(&sha1))
+        {
             return Err(format!("{}: source mod jar changed while it was being imported", source.display()));
         }
 
@@ -428,7 +440,10 @@ mod tests {
 
     #[test]
     fn imported_instance_jars_are_copied_into_the_profile() {
-        let root = std::env::temp_dir().join(format!("port-pack-preserve-jars-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "port-pack-preserve-jars-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&root);
         let source = root.join("source");
         let work = root.join("work");
@@ -453,7 +468,10 @@ mod tests {
 
     #[test]
     fn port_fetches_all_client_mod_jars_but_not_server_only_jars() {
-        let root = std::env::temp_dir().join(format!("port-pack-all-client-jars-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!(
+            "port-pack-all-client-jars-{}",
+            std::process::id()
+        ));
         let _ = fs::remove_dir_all(&root);
         let work = root.join("work");
         let from = root.join("installed");
@@ -501,7 +519,10 @@ mod tests {
 
         let log = |_: String| {};
         port(&work, None, Some(&from), &log).unwrap();
-        assert_eq!(fs::read(work.join("jars/client.jar")).unwrap(), client_bytes);
+        assert_eq!(
+            fs::read(work.join("jars/client.jar")).unwrap(),
+            client_bytes
+        );
         assert!(!work.join("jars/server.jar").exists());
         fs::remove_dir_all(root).unwrap();
     }
