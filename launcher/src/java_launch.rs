@@ -8,18 +8,47 @@
 //! one game folder. Nothing here reaches the network.
 
 use crate::mojang;
+use md5::{Digest, Md5};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Who plays: the account's name, UUID, Minecraft access token and Xbox user id.
+/// Who plays: the local name, UUID and session fields supplied to the Java client.
+/// Offline launches use token "0", an OfflinePlayer UUID, and user_type "legacy".
 pub struct Player {
     pub name: String,
     pub uuid: String,
     pub token: String,
     pub xuid: String,
+    pub user_type: String,
+}
+
+/// Vanilla's UUIDUtil.createOfflinePlayerUUID: MD5 of "OfflinePlayer:" plus the name,
+/// with UUID version 3 and the RFC/IETF variant bits set.
+pub fn offline_uuid(name: &str) -> String {
+    let digest = Md5::digest(format!("OfflinePlayer:{name}").as_bytes());
+    let mut bytes = [0_u8; 16];
+    bytes.copy_from_slice(&digest);
+    bytes[6] = (bytes[6] & 0x0f) | 0x30;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        bytes[0],bytes[1],bytes[2],bytes[3],bytes[4],bytes[5],bytes[6],bytes[7],
+        bytes[8],bytes[9],bytes[10],bytes[11],bytes[12],bytes[13],bytes[14],bytes[15]
+    )
+}
+
+/// A Java Edition offline identity. It is not authenticated and cannot join online-mode servers.
+pub fn offline_player(name: &str) -> Player {
+    Player {
+        name: name.to_owned(),
+        uuid: offline_uuid(name),
+        token: "0".into(),
+        xuid: String::new(),
+        user_type: "legacy".into(),
+    }
 }
 
 impl std::fmt::Debug for Player {
@@ -377,7 +406,7 @@ pub fn command(version: &Value, launch: &Launch) -> Result<Command, String> {
         ("auth_session", format!("token:{}:{}", p.token, p.uuid)),
         ("auth_xuid", p.xuid.clone()),
         ("clientid", String::new()),
-        ("user_type", "msa".into()),
+        ("user_type", p.user_type.clone()),
         ("user_properties", "{}".into()),
         ("version_name", id.to_string()),
         (
