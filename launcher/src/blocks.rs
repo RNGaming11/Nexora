@@ -131,15 +131,6 @@ pub fn tabs<T: Copy + PartialEq + 'static>(
                 .border_color(if open { t.outline } else { t.side })
                 .cursor_pointer()
                 .bg(if open { t.panel } else { t.side })
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0()
-                        .h(px(theme::BEVEL))
-                        .bg(if open { t.bevel } else { t.raised }),
-                )
                 .child(icon(icon_name, 18., if open { t.accent } else { t.muted }))
                 .child(
                     pixel(15., FontWeight::MEDIUM)
