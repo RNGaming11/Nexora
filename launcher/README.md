@@ -47,16 +47,15 @@ The opening, then Play ([clip](docs/opening.webm)):
   run in Nexora; Modrinth's data packs aren't usable yet and have no tab. Install puts a file in the game folder only after its checksum matches, and a
   modpack (the sidebar's +) goes to the Modpacks page; installed packs show their source and checksum, with Update,
   **Update all** and Remove ([docs/mod-browser.md](../docs/mod-browser.md)).
-- **Modpacks**: import a Java modpack (a Modrinth `.mrpack`, a CurseForge zip, or a Prism,
-  MultiMC or CurseForge instance folder) and see its coverage report: per mod, ported, partial,
-  not yet or not needed, with the reason ([docs/modpacks.md](../docs/modpacks.md)). **Port**
-  gets the jars of what this computer can port today (content mods with data and assets only)
-  the player's own way: copied from a folder they have, or downloaded from the pack's own links
-  or the same file on Modrinth's CDN, hash checked; files only CurseForge has come from your
-  installed instance (CurseForge downloads are coming soon). It carries them over for the selected version, and
-  **Play** starts the game as the pack's own profile (`ports/<pack>/home/` in the game's home:
-  its own saves and options) with those mods. Nothing is uploaded or shared: mod jars and ports
-  stay on this computer.
+- **Rust modpack instances**: choose a Java modpack (`.mrpack`, CurseForge `.zip`, or an
+  installed Java instance folder). The launcher imports it, inventories its mods, fetches what it
+  can, and automatically creates a separate native Rust profile with supported data and assets.
+  Its coverage report says which mods were ported, partly ported, not yet supported or not needed
+  ([docs/modpacks.md](../docs/modpacks.md)). Java mod jars are not executed by the Rust game:
+  mods with Java behaviour, machines, entities or screens need native Rust ports. **Port supported
+  content** can be run again when more local jars are available, and **Play** starts the Rust
+  profile (`ports/<pack>/home/`) with its own saves and options. Nothing is uploaded or shared:
+  the jars and generated ports stay on this computer.
 - **Servers**: host a world for friends with buttons. **Create a server** asks for a name, a world
   (a new one, with an optional seed, or a copy of one of your single-player worlds), the game mode,
   difficulty, most players, who can join (friends only, the default, or anyone with the address)
