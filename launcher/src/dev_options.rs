@@ -1,6 +1,6 @@
 //! Developer options: a Settings section nothing in the window points to. Seven clicks on the
 //! sidebar's "Launcher x.y.z" reveal this placeholder for the current development session.
-//! Offline single-player is a normal Account setting, not a developer-only feature.
+//! The desktop launcher is local/offline only; this section contains no account or sign-in switch.
 use super::*;
 
 /// Clicks on the launcher's version that reveal the section.
@@ -39,7 +39,7 @@ impl Launcher {
                     "Offline single-player",
                     Some(
                         div()
-                            .child("This setting is now available under Settings > Account.")
+                            .child("This launcher uses local player names and never requests Microsoft sign-in.")
                             .into_any_element(),
                     ),
                     None,
