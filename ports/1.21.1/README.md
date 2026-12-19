@@ -143,7 +143,7 @@ cargo build --release --manifest-path launcher/Cargo.toml --bin nexora-launcher
 .\launcher\target\release\nexora-launcher.exe install-local .\dist\nexora-1.21.1-local
 ```
 
-The local build then appears in the launcher's normal Version picker as `local-1.21.1`. Select it and press Play; if its resources are not prepared, the launcher runs its normal preparation flow using the 1.21.1 research lock and Java 21. The import is local and does not contact GitHub or start a hosted build.
+The local build then appears in the launcher's normal Version picker as `local-1.21.1`. Select it and choose **From my install** (or Play when preparation is needed). For 1.21.1, the launcher uses the bundled mapping-aware preparation pipeline instead of the generic unobfuscated-only `horizon-prepare` path. It imports the installed client JAR and version JSON, verifies their SHA-1 pins, obtains the server JAR and Mojang's official client/server ProGuard mappings, verifies those mapping hashes, then remaps the server for the 1.21.1 exporters and builds the target runtime resources. The generated resource bundle is merged into the launcher's resource folder so sounds copied in the preceding Sounds step are retained. This path requires Python 3.10+ and a full Java 21 JDK (including `javac`); no Microsoft sign-in, GitHub Actions runner, or paid service is required. The installed client JAR is not downloaded by this import path.
 
 This makes the 1.21.1 target selectable and launchable for local testing. It does **not** mean the gameplay port is complete: unsupported play packets and the remaining gameplay/resource integration can still prevent reliable server play.
 
