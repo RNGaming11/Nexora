@@ -298,6 +298,8 @@ struct Launcher {
     pack_filter: Option<horizon_port_pack::report::Status>,
     pack_busy: bool,
     pack_log: VecDeque<String>,
+    pack_stage: String,
+    pack_progress: f32,
     pack_error: Option<String>,
     /// The game starting now plays this pack's profile (its work folder).
     starting_pack: Option<std::path::PathBuf>,
@@ -476,6 +478,8 @@ impl Launcher {
             pack_filter: None,
             pack_busy: false,
             pack_log: VecDeque::new(),
+            pack_stage: String::new(),
+            pack_progress: 0.0,
             pack_error: None,
             starting_pack: None,
             mods: mods_page::Mods::new(cx),
@@ -912,6 +916,10 @@ impl Launcher {
                         Ok(()) => SelfUpdate::Ready(version),
                         Err(e) => SelfUpdate::Failed(e),
                     };
+                }
+                Msg::PackProgress(stage, progress) => {
+                    self.pack_stage = stage;
+                    self.pack_progress = progress.clamp(0.0, 1.0);
                 }
                 Msg::PackLine(line) => {
                     self.pack_log.push_back(line);
