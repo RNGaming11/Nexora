@@ -220,15 +220,17 @@ impl Launcher {
                         summary.map_or_else(
                             || tr("Rust profile").into(),
                             |p| {
-                                if p.can_play() {
-                                    format!("Rust profile · {}", p.summary())
-                                } else if p.retained_java_mods > 0 {
+                                if p.java_mod_files > 0 {
                                     format!(
-                                        "Java mods preserved · Rust support pending · {}",
+                                        "Rust profile · {} of {} Java mods stored, not loaded · {}",
+                                        p.retained_java_mods,
+                                        p.java_mod_files,
                                         p.summary()
                                     )
+                                } else if p.mods.is_empty() {
+                                    format!("Rust profile · vanilla Rust instance · {}", p.summary())
                                 } else {
-                                    format!("Rust profile · conversion needed · {}", p.summary())
+                                    format!("Rust profile · {} native mods · {}", p.mods.len(), p.summary())
                                 }
                             },
                         ),
