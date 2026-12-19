@@ -58,7 +58,10 @@ Get-ChildItem -LiteralPath $ToolsSource -File -Filter "*.py" |
     Copy-Item -Destination $ToolsDestination
 $JavaToolsSource = Join-Path $ToolsSource "java"
 if (Test-Path -LiteralPath $JavaToolsSource -PathType Container) {
-    Copy-Item -LiteralPath $JavaToolsSource -Destination $ToolsDestination -Recurse
+    $JavaToolsDestination = Join-Path $ToolsDestination "java"
+    New-Item -ItemType Directory -Path $JavaToolsDestination -Force | Out-Null
+    Get-ChildItem -LiteralPath $JavaToolsSource -Force |
+        Copy-Item -Destination $JavaToolsDestination -Recurse
 }
 if (-not (Test-Path -LiteralPath (Join-Path $ToolsDestination "prepare_1_21_1.py") -PathType Leaf)) {
     throw "The packaged 1.21.1 mapping-aware preparation script is missing."
