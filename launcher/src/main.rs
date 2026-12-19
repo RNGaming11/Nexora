@@ -230,8 +230,6 @@ struct Launcher {
     accounts: Accounts,
     sign_in: Option<SignIn>,
     sign_in_state: Option<SignInState>,
-    /// What to say when the keychain doesn't keep sign-ins ([`account::no_keychain`]).
-    keychain: Option<String>,
     /// Whether an account here owns the game, by the keychain's last answers (the owner gate);
     /// none until the keychain has been read.
     owner: Option<bool>,
@@ -451,7 +449,6 @@ impl Launcher {
             },
             sign_in: None,
             sign_in_state: None,
-            keychain: None,
             owner: None,
             owner_screen_open: false,
             dev_clicks: 0,
@@ -707,8 +704,6 @@ impl Launcher {
                 Msg::Links(links) => self.links = links,
                 // The page reads is_prepared when drawn; `changed` redraws it.
                 Msg::Reused(_) => self.installed = backend::installed(),
-                Msg::Keychain(said) => self.keychain = said,
-                Msg::Owner(owns) => self.owner = Some(owns),
                 Msg::JavaGame(id, home, cmd) => {
                     self.starting_client = None;
                     let spawned = cmd.and_then(|(cmd, vars)| {
@@ -3235,6 +3230,7 @@ impl Launcher {
         horizon_launcher::proxy::announce(self.settings.proxy.clone());
     }
 
+    /// Settings' local player explanation. Account sign-in is not part of this launcher.
     /// Settings' local player explanation. Account sign-in is not part of this launcher.
     fn account_rows(&self, _cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
