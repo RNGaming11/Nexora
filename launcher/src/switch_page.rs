@@ -24,36 +24,35 @@ impl Launcher {
 
     pub(super) fn play_as(&mut self, who: Player) {
         let mut accounts = Accounts::load();
-        let done = accounts
-            .play_as_with(account::store(), who, self.settings.dev_offline)
-            .and_then(|()| accounts.save());
+        let done = match who {
+            Player::Offline(name) => accounts.play_offline(&name),
+            Player::GameName => {
+                accounts.play_game_name();
+                Ok(())
+            }
+            Player::Microsoft(_) => Err(
+                "This Nexora launcher uses local offline player names and does not sign in to Microsoft.".into(),
+            ),
+        }
+        .and_then(|()| accounts.save());
         match done {
-            Ok(()) => self.accounts = accounts,
+            Ok(()) => {
+                self.accounts = accounts;
+                self.sign_in_state = None;
+            }
             Err(e) => self.sign_in_state = Some(SignInState::Done(Err(e))),
         }
         self.account_menu = false;
     }
 
-    /// Everyone the player can play as, with how each signs in.
+    /// Local player identities only. This launcher does not add or select Microsoft accounts.
     fn players(&self) -> Vec<(Player, String, &'static str)> {
         let mut out: Vec<_> = self
             .accounts
-            .accounts
+            .offline
             .iter()
-            .map(|a| {
-                (
-                    Player::Microsoft(a.uuid.clone()),
-                    a.name.clone(),
-                    tr("Microsoft"),
-                )
-            })
+            .map(|n| (Player::Offline(n.clone()), n.clone(), tr("Offline")))
             .collect();
-        out.extend(
-            self.accounts
-                .offline
-                .iter()
-                .map(|n| (Player::Offline(n.clone()), n.clone(), tr("Offline"))),
-        );
         out.push((
             Player::GameName,
             self.offline_name.clone().unwrap_or_else(|| "Player".into()),
@@ -130,7 +129,7 @@ impl Launcher {
                 .text_color(t.muted)
                 .cursor_pointer()
                 .hover(move |s| s.bg(t.plate_soft).text_color(t.ink))
-                .child(tr("Manage accounts"))
+                .child(tr("Manage player names"))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.account_menu = false;
                     this.go(Page::Settings);
@@ -156,7 +155,7 @@ impl Launcher {
         self.add_offline_name();
     }
 
-    /// Settings' rows for the offline names, after the Microsoft accounts: each with Play as
+    /// Settings' rows for local offline names: each with Play as
     /// and Forget, then a field to add one.
     pub(super) fn offline_rows(&mut self, mut n: usize, cx: &mut Context<Self>) -> (Div, usize) {
         let t = self.theme;
