@@ -73,9 +73,11 @@ The implementation should be incremental and version-pinned:
    matching inputs and compare registrations, world changes, packets and visible behaviour. Publish
    per-mod and per-feature results.
 
-The first supported loader/version should be chosen from the imported-profile use cases and tested
-in CI before adding more loaders. A loader must not be labelled supported just because its bootstrap
-process starts.
+The first implementation target for this project is **NeoForge 21.1.x on Minecraft 1.21.1**, matching
+installed profiles the launcher is importing. This is a target, not a claim of support in the current
+build. The JVM bootstrap, NeoForge adapter, Java-facing game API and Rust bridge must each be
+implemented and tested in CI before the loader is labelled supported. Loader support is not the same
+as supporting every mod built for that loader.
 
 ## Import and profile rules
 
