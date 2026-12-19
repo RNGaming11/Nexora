@@ -711,7 +711,7 @@ impl Launcher {
                         }
                     }
                 }
-                Msg::Session => {
+                Msg::ClientReady => {
                     if let Some(tag) = self.starting_client.take() {
                         let mut cmd = backend::client_command(&tag);
                         if let Err(error) = backend::client_preflight(&tag) {
@@ -2350,29 +2350,11 @@ impl Launcher {
         let left = self.download_left();
         let steps = self.preparing.then(|| self.steps(&version, left));
 
-        // The desktop launcher only prepares from local Minecraft files. It never downloads
-        // Minecraft client files or asks for a Microsoft account.
-        let first: Option<bool> = None;
-        let no_install = self.settings.minecraft_dir.is_none();
-        let resources_value = match first {
-            _ if self.preparing => tr("Preparing…").to_string(),
-            Some(true) if no_install => trf(
-                "Not prepared. Use a local Minecraft {version} installation, or download it from Mojang with your signed-in account.",
-                &[("version", &version)],
-            ),
-            Some(true) => trf(
-                "Not prepared. Nexora can use your local Minecraft {version} files, or download them from Mojang for your account.",
-                &[("version", &version)],
-            ),
-            Some(false) if no_install => trf(
-                "Not prepared. Nexora searches your existing launcher folders for Minecraft {version}. If it cannot find the exact client files, choose the correct .minecraft folder.",
-                &[("version", &version)],
-            ),
-            Some(false) => trf(
-                "Not prepared. You can prepare from your existing Minecraft {version} files without signing in. Downloads from Mojang require an owning account.",
-                &[("version", &version)],
-            ),
-            None => backend::resources_summary(prepared, !silent, &version),
+        // This launcher never downloads Minecraft client files or asks for a Microsoft account.
+        let resources_value = if self.preparing {
+            tr("Preparing…").to_string()
+        } else {
+            backend::resources_summary(prepared, !silent, &version)
         };
         let mut local_prepare = button(
             "prepare",
@@ -2392,21 +2374,7 @@ impl Launcher {
                 cx.notify();
             }));
         }
-        let prepare = match first {
-            Some(true) => div()
-                .flex()
-                .gap(px(8.))
-                .child(local_prepare)
-                .child(
-                    button("prepare-download", "Download and prepare", Kind::Secondary, &t)
-                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            this.prepare(backend::MinecraftFrom::Mojang);
-                            cx.notify();
-                        })),
-                ),
-            Some(false) => div().child(local_prepare),
-            None => div().child(local_prepare),
-        };
+        let prepare = div().child(local_prepare);
         let owner = false;
         let minecraft = self.settings.minecraft_dir.as_deref().map_or_else(
             || {
