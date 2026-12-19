@@ -451,10 +451,7 @@ impl Launcher {
              and Java-only screens do not run in the Rust game unless they have a native Rust port. \
              The report below shows each mod's status. All files and generated Rust profiles stay \
              on this computer, in {folder}.",
-            &[
-                ("count", &p.portable.to_string()),
-                ("folder", &short(&p.work)),
-            ],
+            &[("folder", &short(&p.work))],
         )];
         notes.push(format!(
             "{} resource packs available. Enable them in the game's Resource Packs screen.",
@@ -467,7 +464,7 @@ impl Launcher {
             notes.push(trf("Left off: {line}.", &[("line", line)]));
         }
         if !can_play {
-            notes.push(tr("Playing needs a prepared Horizon version (Play page).").into());
+            notes.push(tr("Playing needs a prepared Nexora version (Play page).").into());
         }
         let mut rows: Vec<&horizon_port_pack::report::Row> = p
             .rows
