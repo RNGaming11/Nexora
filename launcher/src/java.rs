@@ -132,6 +132,34 @@ fn runtime(home: PathBuf, source: Source) -> Option<Runtime> {
     found.java().is_file().then_some(found)
 }
 
+/// Runtimes installed by Modrinth App under its metadata directory. Modrinth stores one
+/// extracted Java package per folder rather than Mojang's component/platform/component layout.
+pub fn modrinth_runtimes(root: &Path) -> Vec<Runtime> {
+    let mut found = Vec::new();
+    let Ok(entries) = fs::read_dir(root) else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let package = entry.path();
+        let mut homes = vec![package.clone(), package.join("Contents/Home")];
+        if let Ok(bundles) = fs::read_dir(&package) {
+            for bundle in bundles.flatten() {
+                if bundle.path().extension().is_some_and(|ext| ext == "jre") {
+                    homes.push(bundle.path().join("Contents/Home"));
+                }
+            }
+        }
+        for home in homes {
+            if let Some(runtime) = runtime(home, Source::Installed) {
+                if !found.iter().any(|known: &Runtime| known.home == runtime.home) {
+                    found.push(runtime);
+                }
+            }
+        }
+    }
+    found
+}
+
 /// Mojang's runtimes Horizon downloaded.
 pub fn runtimes_dir() -> PathBuf {
     backend::data_dir().join("minecraft").join("runtime")
