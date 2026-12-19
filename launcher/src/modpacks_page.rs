@@ -534,7 +534,7 @@ impl Launcher {
             actions.push(format!("get {} resource packs", p.indexed_resources));
         }
         let port_label = if actions.is_empty() {
-            tr("Prepare profile")
+            tr("Prepare profile").to_string()
         } else {
             actions.join(" + ")
         };
