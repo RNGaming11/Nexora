@@ -21,10 +21,64 @@ pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Strin
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Keeps local Java mod jars inside the imported profile instead of leaving absolute paths
+/// back into the source launcher. The source instance can then be moved or removed without
+/// losing the original jars. These jars are preserved for Java compatibility; the Rust game
+/// does not execute them yet.
+fn preserve_local_mod_jars(pack: &mut import::Pack, work: &Path, log: Log) -> Result<usize, String> {
+    let jars = work.join("jars");
+    fs::create_dir_all(&jars).map_err(|e| format!("{}: {e}", jars.display()))?;
+    let mut retained = 0;
+
+    for file in pack.files.iter_mut().filter(|file| file.kind() == "mods" && file.jar.is_some()) {
+        let source = file.jar.take().expect("filtered source jar");
+        let name = file.file_name();
+        if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\\\', ':', '\\0']) {
+            return Err(format!("{}: unsafe mod jar filename {name:?}", file.path));
+        }
+        let metadata = fs::metadata(&source).map_err(|e| format!("{}: {e}", source.display()))?;
+        if metadata.len() > 512 << 20 {
+            return Err(format!("{}: mod jar is larger than 512 MiB", source.display()));
+        }
+        let bytes = fs::read(&source).map_err(|e| format!("{}: {e}", source.display()))?;
+        let sha1 = import::sha1_hex(&bytes);
+        if file.sha1.as_deref().is_some_and(|expected| !expected.eq_ignore_ascii_case(&sha1)) {
+            return Err(format!("{}: source mod jar changed while it was being imported", source.display()));
+        }
+
+        let destination = jars.join(name);
+        let already_kept = fs::read(&destination)
+            .ok()
+            .is_some_and(|existing| import::sha1_hex(&existing) == sha1);
+        if !already_kept {
+            let part = jars.join(format!(".{name}.part"));
+            fs::write(&part, &bytes).map_err(|e| format!("{}: {e}", part.display()))?;
+            if destination.exists() {
+                fs::remove_file(&destination)
+                    .map_err(|e| format!("{}: {e}", destination.display()))?;
+            }
+            fs::rename(&part, &destination)
+                .map_err(|e| format!("{}: {e}", destination.display()))?;
+        }
+        file.sha1 = Some(sha1);
+        // Inventory now resolves the jar from <work>/jars/, not from the source instance.
+        retained += 1;
+    }
+
+    if retained > 0 {
+        log(format!(
+            "Preserved {retained} original Java mod jars in {}; they are stored but not executed by the Rust game yet",
+            jars.display()
+        ));
+    }
+    Ok(retained)
+}
+
 /// Step 1: the pack at `pack` to `<work>/pack.json`.
 pub fn import(source: &Path, work: &Path, log: Log) -> Result<import::Pack, String> {
-    let pack = import::import(source)?;
+    let mut pack = import::import(source)?;
     fs::create_dir_all(work).map_err(|e| format!("{}: {e}", work.display()))?;
+    preserve_local_mod_jars(&mut pack, work, log)?;
     // A bad resource-pack entry must not stop the pack's mods from importing.
     match crate::resourcepacks::stage(source, work, &pack).and_then(|r| r.save(work)) {
         Ok(()) => {}
@@ -324,10 +378,9 @@ pub fn portable(r: &inventory::Record) -> bool {
     r.class == "content" && r.tier == "data"
 }
 
-/// Everything after the import, for the portable mods: their jars (`fetch`,
-/// from `from` when the player has them), the inventory again with the jars
-/// read, the carry-over and the report. `resources` is the prepared
-/// version the ports will play on.
+/// Everything after the import: retain every client-side Java mod jar for the future
+/// compatibility runtime, then carry the data-tier content mods the Rust game supports today.
+/// `resources` is the prepared version the native profile will play on.
 pub fn port(
     work: &Path,
     resources: Option<&Path>,
@@ -339,7 +392,12 @@ pub fn port(
         Err(_) => inventory(work, false, log)?,
     };
     crate::resourcepacks::fetch(work, log)?;
-    let fetched = fetch::fetch(work, &records, from, &portable, log)?;
+    let client_java_mod = |r: &inventory::Record| {
+        r.path.starts_with("mods/")
+            && r.path.to_ascii_lowercase().ends_with(".jar")
+            && r.client != "unsupported"
+    };
+    let fetched = fetch::fetch(work, &records, from, &client_java_mod, log)?;
     // The jars tell classes and tiers better than metadata alone.
     let records = inventory(work, true, log)?;
     let only: Vec<String> = records
@@ -358,6 +416,30 @@ pub fn port(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_instance_jars_are_copied_into_the_profile() {
+        let root = std::env::temp_dir().join(format!("port-pack-preserve-jars-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let source = root.join("source");
+        let work = root.join("work");
+        fs::create_dir_all(source.join("mods")).unwrap();
+        let jar = b"example java mod jar bytes";
+        fs::write(source.join("mods/example.jar"), jar).unwrap();
+
+        let logged = std::cell::RefCell::new(Vec::new());
+        let log = |line: String| logged.borrow_mut().push(line);
+        let pack = import(&source, &work, &log).unwrap();
+
+        assert_eq!(pack.files.len(), 1);
+        assert!(pack.files[0].jar.is_none());
+        assert_eq!(pack.files[0].sha1.as_deref(), Some(import::sha1_hex(jar).as_str()));
+        assert_eq!(fs::read(work.join("jars/example.jar")).unwrap(), jar);
+        let saved: import::Pack = read_json(&work.join("pack.json")).unwrap();
+        assert!(saved.files[0].jar.is_none());
+        assert!(logged.borrow().iter().any(|line| line.contains("not executed")));
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn prepared_resources_without_items_json_still_carry() {
