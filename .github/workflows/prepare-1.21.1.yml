@@ -46,6 +46,7 @@ on:
       - "ports/1.21.1/data-component-ids.json"
       - "tools/test_1_21_1_client_server.py"
       - "crates/horizon-client/src/net.rs"
+      - "crates/horizon-world/src/chunk.rs"
       - "crates/horizon-client/src/game/net_harness.rs"
       - "crates/horizon-protocol/src/packets/v1_21_1.rs"
       - "ports/1.21.1/packet_ids.rs"
