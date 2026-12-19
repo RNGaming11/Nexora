@@ -241,7 +241,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut definitions = BTreeMap::new();
     for (name, d) in raw {
         let fall = match d["fall"].as_str().unwrap() {
-            "Block" => FallDefinition::Default,
+            "Block" => FallDefinition::Default,\n            "BedBlock" => FallDefinition::Bed,
             "HayBlock" => FallDefinition::Hay,
             "HoneyBlock" => FallDefinition::Honey {
                 volume: single(&d["volume"]),
