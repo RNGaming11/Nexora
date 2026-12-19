@@ -431,7 +431,7 @@ impl Launcher {
                     .child(
                         button(
                             "convert-java-modpack",
-                            "Convert a Java modpack or instance…",
+                            "Convert an existing Modrinth or Java profile…",
                             Kind::Secondary,
                             &t,
                         )
