@@ -34,7 +34,8 @@ try {
         $env:Path = (Join-Path $jdk21 "bin") + ";" + $env:Path
     }
 
-    Invoke-Checked "Python mapping, packet-audit, and version-port tests" { python -m unittest tools.test_proguard tools.test_packet_codec_coverage tools.test_version_port tools.test_builtin_registry_inventory tools.test_1_21_1_block_facts }
+    Invoke-Checked "Python syntax checks for the packaged preparation path" { python -m py_compile tools/prepare_1_21_1.py tools/remap_proguard_jar.py tools/proguard.py }
+    Invoke-Checked "Python mapping, packet-audit, and version-port tests" { python -m unittest tools.test_proguard tools.test_remap_proguard_jar tools.test_packet_codec_coverage tools.test_version_port tools.test_builtin_registry_inventory tools.test_1_21_1_block_facts tools.test_1_21_1_heightmap_predicates tools.test_1_21_1_runtime_resources }
     Invoke-Checked "Rust formatting" { cargo fmt --all -- --check }
     Invoke-Checked "Core version tests" { cargo test -p horizon-core }
     Invoke-Checked "Rust protocol tests" { cargo test -p horizon-protocol }
