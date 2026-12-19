@@ -187,11 +187,23 @@ impl BlockState {
                 properties: BTreeMap::new(),
             });
         }
-        let Some(Tag::String(name)) = tag.get("id") else {
-            return Err(invalid("block state is missing id"));
+        // 1.21.1's BlockState.CODEC writes the vanilla NBT keys
+        // "Name"/"Properties". Horizon's compact runtime tables use
+        // "id"/"properties". Accept both at this shared boundary so a
+        // version-specific exporter cannot make an otherwise valid table
+        // fail its registry identity check.
+        let name = match tag.get("id") {
+            Some(Tag::String(name)) => name,
+            Some(_) => return Err(invalid("block state id is not a string")),
+            None => match tag.get("Name") {
+                Some(Tag::String(name)) => name,
+                Some(_) => return Err(invalid("block state Name is not a string")),
+                None => return Err(invalid("block state is missing id/Name")),
+            },
         };
+        let property_tag = tag.get("properties").or_else(|| tag.get("Properties"));
         let mut properties = BTreeMap::new();
-        if let Some(tag) = tag.get("properties") {
+        if let Some(tag) = property_tag {
             let Tag::Compound(map) = tag else {
                 return Err(invalid("block properties are not a compound"));
             };
@@ -624,6 +636,30 @@ impl<'r> BlockSection<'r> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn block_state_nbt_accepts_compact_and_vanilla_codec_keys() {
+        let compact = Tag::compound([
+            ("id", Tag::String("minecraft:oak_log".into())),
+            (
+                "properties",
+                Tag::compound([("axis", Tag::String("x".into()))]),
+            ),
+        ]);
+        let vanilla = Tag::compound([
+            ("Name", Tag::String("minecraft:oak_log".into())),
+            (
+                "Properties",
+                Tag::compound([("axis", Tag::String("x".into()))]),
+            ),
+        ]);
+        assert_eq!(
+            BlockState::from_nbt(&compact).unwrap(),
+            BlockState::from_nbt(&vanilla).unwrap()
+        );
+    }
+
     use super::*;
     #[test]
     fn palette_grows_across_word_widths_and_compacts_to_uniform() {
