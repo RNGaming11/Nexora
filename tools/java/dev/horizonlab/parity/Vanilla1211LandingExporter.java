@@ -39,7 +39,9 @@ public final class Vanilla1211LandingExporter {
         for (Class<?> type = block.getClass(); type != null && Block.class.isAssignableFrom(type); type = type.getSuperclass()) {
             for (Method method : type.getDeclaredMethods()) {
                 if (method.getName().equals("fallOn")) {
-                    return type.getSimpleName();
+                    // FarmBlock is the 1.21.1 Mojang-mapped class name;
+                    // the shared native landing schema uses FarmlandBlock.
+                    return type == FarmBlock.class ? "FarmlandBlock" : type.getSimpleName();
                 }
             }
             if (type == Block.class) {
@@ -57,7 +59,6 @@ public final class Vanilla1211LandingExporter {
 
     private static JsonObject definitions() throws Exception {
         var result = new JsonObject();
-        Field farmlandBase = field(FarmBlock.class, "baseBlock");
         Field soundType = field(BlockBehaviour.class, "soundType");
 
         for (Block block : BuiltInRegistries.BLOCK) {
@@ -73,11 +74,11 @@ public final class Vanilla1211LandingExporter {
             definition.addProperty("fall", family);
             definition.addProperty("bounce", false);
 
-            if (family.equals("FarmBlock")) {
-                Block base = (Block) farmlandBase.get(block);
+            if (family.equals("FarmlandBlock")) {
+                // In 1.21.1 FarmBlock.fallOn replaces trampled farmland with dirt.
                 definition.addProperty(
                     "base",
-                    BuiltInRegistries.BLOCK.getKey(base).toString()
+                    BuiltInRegistries.BLOCK.getKey(Blocks.DIRT).toString()
                 );
             }
             if (family.equals("HoneyBlock")) {
