@@ -21,19 +21,12 @@ impl Launcher {
         }
     }
 
-    /// The section, when revealed or when one of its options is on.
-    pub(super) fn dev_options_section(&self, cx: &mut Context<Self>) -> Option<Div> {
-        if !self.dev_options && !self.settings.dev_offline {
+    /// The hidden panel now points to the ordinary Account setting instead of duplicating it.
+    pub(super) fn dev_options_section(&self, _cx: &mut Context<Self>) -> Option<Div> {
+        if !self.dev_options {
             return None;
         }
         let t = self.theme;
-        let toggle = switch("dev-offline", self.settings.dev_offline, &t).on_click(cx.listener(
-            |this, _: &ClickEvent, _, cx| {
-                this.settings.dev_offline = !this.settings.dev_offline;
-                this.settings.save();
-                cx.notify();
-            },
-        ));
         Some(
             div()
                 .flex()
@@ -45,16 +38,13 @@ impl Launcher {
                 )
                 .child(index_row(
                     0,
-                    "Offline names without an account",
+                    "Offline single-player",
                     Some(
                         div()
-                            .child(
-                                "Offline names play without a Microsoft account that owns the game. \
-                                 Minecraft still comes from your own install.",
-                            )
+                            .child("This setting is now available under Settings > Account.")
                             .into_any_element(),
                     ),
-                    Some(toggle.into_any_element()),
+                    None,
                     &t,
                 )),
         )
