@@ -2441,7 +2441,7 @@ impl Launcher {
                 &[("version", &version)],
             ),
             Some(false) if no_install => trf(
-                "Not prepared. Choose your existing Minecraft {version} folder to prepare locally. Offline preparation never downloads the game.",
+                "Not prepared. Nexora searches your existing launcher folders for Minecraft {version}. If it cannot find the exact client files, choose the correct .minecraft folder.",
                 &[("version", &version)],
             ),
             Some(false) => trf(
@@ -2488,7 +2488,7 @@ impl Launcher {
             || {
                 div()
                     .child(if owner {
-                        tr("None needed: Nexora downloads Minecraft from Mojang for your account.")
+                        tr("Nexora searches known launcher folders automatically; choose one if your installation is elsewhere.")
                     } else {
                         tr("Not found. Choose the folder where your launcher keeps Minecraft.")
                     })
@@ -4331,16 +4331,37 @@ mod tests {
     #[test]
     fn play_prepares_for_an_owner_or_an_explicit_offline_session() {
         use super::{play_press, PlayPress};
-        assert_eq!(play_press(true, Some(true), false, false), PlayPress::Play);
+        assert_eq!(
+            play_press(true, Some(true), false, false),
+            PlayPress::Play
+        );
         assert_eq!(play_press(true, None, false, false), PlayPress::Play);
-        assert_eq!(play_press(false, Some(true), false, false), PlayPress::PrepareThenPlay);
-        assert_eq!(play_press(false, Some(false), false, false), PlayPress::Nothing);
+        assert_eq!(
+            play_press(false, Some(true), false, false),
+            PlayPress::PrepareThenPlay
+        );
+        assert_eq!(
+            play_press(false, Some(false), false, false),
+            PlayPress::Nothing
+        );
         assert_eq!(play_press(false, None, false, false), PlayPress::Nothing);
-        assert_eq!(play_press(false, Some(false), true, false), PlayPress::PrepareThenPlay);
-        assert_eq!(play_press(false, None, true, false), PlayPress::PrepareThenPlay);
+        assert_eq!(
+            play_press(false, Some(false), true, false),
+            PlayPress::PrepareThenPlay
+        );
+        assert_eq!(
+            play_press(false, None, true, false),
+            PlayPress::PrepareThenPlay
+        );
         assert_eq!(play_press(false, None, true, true), PlayPress::Nothing);
-        assert_eq!(play_press(false, Some(true), false, true), PlayPress::Nothing);
-        assert_eq!(play_press(true, Some(true), false, true), PlayPress::Nothing);
+        assert_eq!(
+            play_press(false, Some(true), false, true),
+            PlayPress::Nothing
+        );
+        assert_eq!(
+            play_press(true, Some(true), false, true),
+            PlayPress::Nothing
+        );
     }
 
     /// A server's Join (and every other shortcut) waits like Play: not while the version's
