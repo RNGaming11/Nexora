@@ -1875,8 +1875,8 @@ impl Launcher {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(tr(page_label).to_string()),
             );
-        // Only a signed-in account says "Microsoft account"; otherwise an offline name, or the
-        // one the game made up. A signed-in one shows its face (its UUID's default skin).
+        // This launcher uses local player names only. The game-generated name and saved
+        // offline names share the same neutral local-player presentation.
         let (name, how) = self.who_plays();
         let face = match self.accounts.player() {
             account::Player::Microsoft(_) => self.accounts.selected().map(|a| a.uuid.clone()),
