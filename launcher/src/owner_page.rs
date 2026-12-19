@@ -1,13 +1,9 @@
-//! The owner gate in the window (`horizon_launcher::account::launch`): the screen that asks for a
-//! Microsoft account that owns Minecraft: Java Edition. It covers the launcher once for players
-//! without one (those who played offline before the gate), and again whenever Play is refused.
-//! The sign-in runs on it, code and all.
+//! Kept as a compatibility placeholder for older launcher layouts. The current Nexora desktop
+//! launcher is local/offline only and never displays or starts this Microsoft owner gate.
 use super::*;
 
 impl Launcher {
-    /// Whether the screen covers the window: no owner, and either Play was refused or the player
-    /// hasn't read it yet. The data question comes first.
-    /// This launcher is local-only: it never opens a Microsoft account gate.
+    /// The local-only launcher never opens an account gate.
     pub(crate) fn asking_owner(&self) -> bool {
         false
     }
