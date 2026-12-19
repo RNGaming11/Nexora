@@ -1,6 +1,5 @@
-//! The launcher's frame in the night look (docs/design-system.md, "Night"): the sidebar's plate
-//! and rows, and the top bar's tabs, icon buttons and account chip. The sky shows between them;
-//! only the sidebar and the selected or hovered parts are plates.
+//! Shared parts of Nexora's app shell: vertical navigation, sidebar rows, selected states,
+//! account controls and consistent rounded action buttons.
 use crate::plate::alpha;
 use crate::theme::{self, night, Step, Theme};
 use crate::{hover_fade, keyboard, track_hover};
@@ -25,8 +24,7 @@ pub fn text(step: Step, color: Hsla) -> Div {
         .text_color(color)
 }
 
-/// The sidebar's ground: `card` at its opacity from the top of the window to the bottom, with a
-/// 1 px stroke on its right edge. Square: it meets the window's edges.
+/// The sidebar's solid surface with a subtle divider on its right edge.
 pub fn sidebar_plate(t: &Theme) -> Div {
     let n = t.night;
     div()
@@ -35,7 +33,7 @@ pub fn sidebar_plate(t: &Theme) -> Div {
         .border_color(alpha(n.stroke, n.stroke_alpha))
 }
 
-/// A plate behind a selected row or tab: `card_hi`, its corners cut in `steps` pixel steps.
+/// The rounded surface behind a selected row or tab.
 fn selected(_steps: usize, t: &Theme) -> Div {
     let n = t.night;
     div()
@@ -49,8 +47,7 @@ fn selected(_steps: usize, t: &Theme) -> Div {
         .border_color(alpha(n.stroke, n.stroke_alpha * 1.5))
 }
 
-/// The same shape, fading in while the pointer is over `id`, at half the selected plate's
-/// opacity.
+/// The same rounded shape, fading in while the pointer is over `id`.
 fn hovered(id: &SharedString, _steps: usize, t: &Theme) -> gpui::AnyElement {
     let n = t.night;
     let layer = move || {
@@ -65,8 +62,7 @@ fn hovered(id: &SharedString, _steps: usize, t: &Theme) -> gpui::AnyElement {
     hover_fade(id, layer, |d, a| d.opacity(a))
 }
 
-/// A sidebar row (an instance, a server): its picture and two lines go in as children. The
-/// selected one sits on a plate cut in two steps; the others get one while hovered.
+/// A sidebar row (an instance or server), with its icon and two lines of status text.
 pub fn row(id: impl Into<SharedString>, selected_now: bool, t: &Theme) -> Stateful<Div> {
     let id = id.into();
     let d = div()
@@ -130,7 +126,7 @@ pub fn heading(label: impl Into<SharedString>, t: &Theme) -> Div {
         )
 }
 
-/// A page's tab in the top bar: its name, on a plate cut in one step while it is the page shown.
+/// A compact tab used within a page.
 pub fn tab(id: impl Into<SharedString>, label: &str, active: bool, t: &Theme) -> Stateful<Div> {
     let id = id.into();
     let n = t.night;
@@ -201,7 +197,7 @@ pub fn nav_item(
     keyboard(track_hover(base, id), t)
 }
 
-/// A square button with one icon (Settings, the sidebar's `+`), cut in one step.
+/// A compact rounded icon button.
 pub fn icon_button(
     id: impl Into<SharedString>,
     icon: &'static str,
@@ -239,8 +235,7 @@ pub fn icon_button(
     )
 }
 
-/// The account chip's plate: `card` cut in one step with its stroke, for the picture and two
-/// lines that go in as children.
+/// The account chip's rounded surface, for the avatar and two lines of account details.
 pub fn chip(id: impl Into<SharedString>, t: &Theme) -> Stateful<Div> {
     let id = id.into();
     let n = t.night;
