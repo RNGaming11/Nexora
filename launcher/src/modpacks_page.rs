@@ -54,7 +54,7 @@ impl Launcher {
                     })
                     .filter(|(done, total)| *total > 0 && *done <= *total)
                 {
-                    *stage.borrow_mut() = format!("Getting supported mod files ({done}/{total})");
+                    *stage.borrow_mut() = format!("Preserving Java mod files ({done}/{total})");
                     progress.set(0.32 + 0.36 * (done as f32 / total as f32));
                 } else if line.starts_with("Importing ") {
                     *stage.borrow_mut() = "Importing source profile".into();
@@ -110,6 +110,10 @@ impl Launcher {
             Ok(pack) => {
                 self.pack_stage = if pack.can_play() {
                     "Rust profile ready".into()
+                } else if pack.retained_java_mods > 0 {
+                    "Java mods preserved; no supported Rust content is ready yet".into()
+                } else if pack.java_mod_files > 0 {
+                    "Java mod files listed; some originals could not be retained".into()
                 } else {
                     "Import finished; no supported Rust content was found".into()
                 };
@@ -519,15 +523,20 @@ impl Launcher {
                 cx.notify();
             }));
         }
-        let port_label = if p.indexed_resources == 0 {
-            trf("Port {count} supported mods", &[("count", &p.portable.to_string())])
-        } else if p.portable == 0 {
-            format!("Get {} resource packs", p.indexed_resources)
+        let mut actions = Vec::new();
+        if p.portable > 0 {
+            actions.push(format!("port {} Rust mods", p.portable));
+        }
+        if p.java_mod_files > 0 {
+            actions.push(format!("keep {} Java mods", p.java_mod_files));
+        }
+        if p.indexed_resources > 0 {
+            actions.push(format!("get {} resource packs", p.indexed_resources));
+        }
+        let port_label = if actions.is_empty() {
+            tr("Prepare profile")
         } else {
-            format!(
-                "Port {} supported mods + {} resource packs",
-                p.portable, p.indexed_resources
-            )
+            actions.join(" + ")
         };
         let mut port = button("pack-port", port_label, Kind::Secondary, &t);
         let mut from = button("pack-from", "Use jars from my instance…", Kind::Ghost, &t);
@@ -539,7 +548,7 @@ impl Launcher {
                 this.port_pack(false, cx);
                 cx.notify();
             }));
-            if p.portable == 0 {
+            if p.portable == 0 && p.java_mod_files == 0 {
                 from = disabled(from);
             } else {
                 from = from.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
@@ -584,13 +593,23 @@ impl Launcher {
         }));
         buttons = buttons.child(play).child(port).child(from).child(remove);
         let mut notes = vec![trf(
-            "Nexora carries over supported content mods (data and assets) from the pack's links, \
-             Modrinth, or a folder you choose. Java code mods such as machines, custom behaviours, \
-             and Java-only screens do not run in the Rust game unless they have a native Rust port. \
-             The report below shows each mod's status. All files and generated Rust profiles stay \
-             on this computer, in {folder}.",
+            "Nexora ports supported mod data and assets into Rust-native content. Original Java mod \
+             JARs are kept separately with this profile, but this build does not execute Java mod \
+             code yet: the Java compatibility runtime is not implemented. The report below shows \
+             what is genuinely active in the Rust game. All files stay on this computer, in {folder}.",
             &[("folder", &short(&p.work))],
         )];
+        notes.push(format!(
+            "{} original Java mod JARs are retained with this profile. They are preserved, not loaded by the Rust game yet.",
+            p.retained_java_mods
+        ));
+        if p.retained_java_mods < p.java_mod_files {
+            notes.push(format!(
+                "{} of {} listed client Java mod JARs are not available locally yet. Use jars from your installed instance or check the download results.",
+                p.java_mod_files - p.retained_java_mods,
+                p.java_mod_files
+            ));
+        }
         notes.push(format!(
             "{} resource packs available. Enable them in the game's Resource Packs screen.",
             p.resourcepacks
