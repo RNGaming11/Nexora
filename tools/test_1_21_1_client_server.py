@@ -230,15 +230,16 @@ def main():
                 "--home",
                 client_home,
             ]
-            completed = subprocess.run(
-                list(map(str, command)),
-                cwd=client_dir,
-                env=client_env,
-                stdout=client_log.open("w", encoding="utf-8", errors="replace"),
-                stderr=subprocess.STDOUT,
-                timeout=args.timeout,
-                check=False,
-            )
+            with client_log.open("w", encoding="utf-8", errors="replace") as client_output:
+                completed = subprocess.run(
+                    list(map(str, command)),
+                    cwd=client_dir,
+                    env=client_env,
+                    stdout=client_output,
+                    stderr=subprocess.STDOUT,
+                    timeout=args.timeout,
+                    check=False,
+                )
             if completed.returncode != 0:
                 raise RuntimeError(
                     f"1.21.1 client exited with {completed.returncode}:\n"
