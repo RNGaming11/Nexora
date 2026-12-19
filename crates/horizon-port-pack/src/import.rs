@@ -26,6 +26,18 @@ pub struct Pack {
     /// manifest lists, when the files came from the pack's own mod list.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub curseforge_files: usize,
+    /// Local files for an installed source instance. Archive imports have no source runtime.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed: Option<InstalledGame>,
+}
+
+/// The original Java installation to use as a fallback when some mods cannot be converted.
+/// These paths always point to player-owned local files; the importer never fetches game files.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct InstalledGame {
+    pub game_dir: PathBuf,
+    pub minecraft_dir: PathBuf,
+    pub version_id: String,
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -308,16 +320,15 @@ fn instance(dir: &Path) -> Result<Pack, String> {
         }
     }
     let game = game_dir(dir)?;
-    if pack.minecraft.is_empty() || pack.loader.is_empty() {
-        let (minecraft, loader, loader_version) = detect_instance_version(dir, &game);
-        if pack.minecraft.is_empty() {
-            pack.minecraft = minecraft;
-        }
-        if pack.loader.is_empty() {
-            pack.loader = loader;
-            pack.loader_version = loader_version;
-        }
+    let detected = detect_instance_version(dir, &game);
+    if pack.minecraft.is_empty() {
+        pack.minecraft = detected.minecraft.clone();
     }
+    if pack.loader.is_empty() {
+        pack.loader = detected.loader.clone();
+        pack.loader_version = detected.loader_version.clone();
+    }
+    pack.installed = detected.installed;
     let mods = if game.join("mods").is_dir() {
         game.join("mods")
     } else {
@@ -351,17 +362,26 @@ fn instance(dir: &Path) -> Result<Pack, String> {
     Ok(pack)
 }
 
-/// Reads the selected Minecraft and loader from the installed version JSON inside a
-/// Modrinth App profile. The profile folder itself remains untouched.
-fn detect_instance_version(
-    profile: &Path,
-    game: &Path,
-) -> (String, String, String) {
+/// Metadata inferred from the source instance's installed version JSON.
+#[derive(Default)]
+struct DetectedVersion {
+    minecraft: String,
+    loader: String,
+    loader_version: String,
+    installed: Option<InstalledGame>,
+}
+
+/// Reads the selected Minecraft and loader from local instance metadata. Modrinth App stores
+/// shared game files under its app-level `meta/` directory on newer versions, so check that
+/// location after the instance's own `versions/` directory.
+fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
     let mut metadata = Vec::new();
-    for path in [profile.join("profile.json"), game.join("profile.json")] {
-        if let Ok(text) = fs::read_to_string(path) {
-            if let Ok(value) = serde_json::from_str::<Value>(&text) {
-                metadata.push(value);
+    for file in ["profile.json", "instance.json"] {
+        for path in [profile.join(file), game.join(file)] {
+            if let Ok(text) = fs::read_to_string(path) {
+                if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                    metadata.push(value);
+                }
             }
         }
     }
@@ -380,8 +400,21 @@ fn detect_instance_version(
         }
     }
 
+    let mut roots = vec![game.to_path_buf()];
+    // New Modrinth App instances live in <app>/profiles/<id>, while shared
+    // versions/libraries/assets live in <app>/meta. Older nested layouts are also checked.
+    for ancestor in profile.ancestors().skip(1).take(4) {
+        let meta = ancestor.join("meta");
+        if meta.join("versions").is_dir() && !roots.contains(&meta) {
+            roots.push(meta);
+        }
+    }
+
     let mut candidates = Vec::new();
-    if let Ok(entries) = fs::read_dir(game.join("versions")) {
+    for (root_rank, root) in roots.iter().enumerate() {
+        let Ok(entries) = fs::read_dir(root.join("versions")) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let folder = entry.path();
             if !folder.is_dir() {
@@ -403,13 +436,17 @@ fn detect_instance_version(
             let version = if !inherited.is_empty() {
                 inherited
             } else {
-                let id = value.get("id").and_then(Value::as_str).unwrap_or(&id);
-                id.split('-')
+                let id_from_json = value.get("id").and_then(Value::as_str).unwrap_or(&id);
+                id_from_json
+                    .split('-')
                     .next()
                     .filter(|s| s.starts_with("1.") && s.contains('.'))
                     .unwrap_or("")
                     .to_owned()
             };
+            if !minecraft.is_empty() && version != minecraft {
+                continue;
+            }
             let mut loader = (String::new(), String::new());
             for library in value["libraries"].as_array().into_iter().flatten() {
                 let Some(name) = library["name"].as_str() else {
@@ -431,35 +468,64 @@ fn detect_instance_version(
                 }
             }
             if loader.0.is_empty() {
-                let id = value.get("id").and_then(Value::as_str).unwrap_or(&id).to_ascii_lowercase();
-                let kind = if id.contains("neoforge") {
+                let id_lower = value
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&id)
+                    .to_ascii_lowercase();
+                let kind = if id_lower.contains("neoforge") {
                     "neoforge"
-                } else if id.contains("forge") {
+                } else if id_lower.contains("forge") {
                     "forge"
-                } else if id.contains("fabric") {
+                } else if id_lower.contains("fabric") {
                     "fabric"
-                } else if id.contains("quilt") {
+                } else if id_lower.contains("quilt") {
                     "quilt"
                 } else {
                     ""
                 };
                 loader.0 = kind.to_owned();
             }
-            candidates.push((!loader.0.is_empty(), version, loader.0, loader.1));
+            candidates.push((
+                root_rank,
+                !loader.0.is_empty(),
+                version,
+                loader.0,
+                loader.1,
+                id,
+                root.clone(),
+            ));
         }
     }
-    candidates.sort_by_key(|candidate| !candidate.0);
-    if let Some((_, found_minecraft, loader, loader_version)) = candidates.into_iter().next() {
-        if minecraft.is_empty() {
-            minecraft = found_minecraft;
+
+    // Prefer a version installed in this profile, then a loader profile over vanilla. When
+    // only shared metadata exists, prefer a known loader profile but do not guess a game version
+    // if the profile itself didn't identify one.
+    candidates.sort_by(|a, b| {
+        (a.0, !a.1).cmp(&(b.0, !b.1))
+    });
+    let selected = candidates.into_iter().next();
+    let mut result = DetectedVersion {
+        minecraft,
+        ..DetectedVersion::default()
+    };
+    if let Some((_, _, version, loader, loader_version, version_id, root)) = selected {
+        if result.minecraft.is_empty() {
+            result.minecraft = version;
         }
-        return (minecraft, loader, loader_version);
+        result.loader = loader;
+        result.loader_version = loader_version;
+        result.installed = Some(InstalledGame {
+            game_dir: game.to_path_buf(),
+            minecraft_dir: root,
+            version_id,
+        });
     }
-    (minecraft, String::new(), String::new())
+    result
 }
 
 /// Resolve the game root for both mod and resource-pack instance imports.
-pub(crate) fn game_dir(dir: &Path) -> Result<PathBuf, String> {
+pub fn game_dir(dir: &Path) -> Result<PathBuf, String> {
     [".minecraft", "minecraft", "."]
         .iter()
         .map(|g| dir.join(g))
