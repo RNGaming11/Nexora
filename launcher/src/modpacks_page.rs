@@ -222,6 +222,62 @@ impl Launcher {
         self.starting_pack = Some(work);
         self.start_client(tag);
     }
+    /// Launches the original locally installed Java profile. The imported Rust profile is
+    /// separate; this starts Java from the original Modrinth folder and uses an offline identity.
+    fn play_java_pack(&mut self, work: PathBuf) {
+        if self.client.is_some() || self.starting_client.is_some() {
+            return;
+        }
+        let source = match modpacks::java_fallback(&work) {
+            Ok(source) => source,
+            Err(error) => {
+                self.pack_error = Some(error);
+                return;
+            }
+        };
+        let Some(instance) = instances::list().into_iter().find(|i| i.work == work) else {
+            self.pack_error = Some("The imported Rust profile could not be found in Instances.".into());
+            return;
+        };
+        let id = instance.id.clone();
+        let name = self
+            .accounts
+            .name_arg()
+            .map(str::to_owned)
+            .or_else(|| self.offline_name.clone())
+            .unwrap_or_else(|| "Player".into());
+        self.pack_error = None;
+        self.client_error = None;
+        self.crash = None;
+        self.starting_client = Some(id.clone());
+        self.client_started =
+            Some(std::time::SystemTime::now() - std::time::Duration::from_secs(2));
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let cmd = backend::java_game_local(
+                &source.minecraft_dir,
+                &source.game_dir,
+                &source.version_id,
+                &name,
+                None,
+                instances::DEFAULT_MEMORY_MB,
+                &[],
+                None,
+            )
+            .map(|mut cmd| {
+                let vars = horizon_launcher::launch::instance_vars(
+                    &instance.name,
+                    &instance.id,
+                    &source.game_dir,
+                    Some(cmd.get_program()),
+                );
+                cmd.envs(vars.iter().map(|(key, value)| (*key, value)));
+                (horizon_launcher::launch::wrap(cmd, &instance.launch), vars)
+            });
+            let _ = tx.send(Msg::JavaGame(id, source.game_dir, cmd));
+        });
+    }
+
     /// Reads the imported packs, once (the sidebar and the Modpacks tab both show them).
     pub(super) fn load_packs(&mut self) {
         if self.packs_loaded.is_none() {
@@ -531,6 +587,23 @@ impl Launcher {
                 cx.notify();
             }));
         }
+        let java_available = p.pack.installed.is_some()
+            && modpacks::java_fallback(&p.work).is_ok();
+        let java_label = if p.java_mod_files > 0 {
+            "Play original Java (all original mods)"
+        } else {
+            "Play original Java instance"
+        };
+        let mut play_java = button("pack-play-java", java_label, Kind::Secondary, &t);
+        if self.pack_busy || !java_available || self.client.is_some() || self.starting_client.is_some() {
+            play_java = disabled(play_java);
+        } else {
+            let work = p.work.clone();
+            play_java = play_java.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                this.play_java_pack(work.clone());
+                cx.notify();
+            }));
+        }
         let mut actions = Vec::new();
         if p.portable > 0 {
             actions.push(format!("port {} Rust mods", p.portable));
@@ -596,13 +669,19 @@ impl Launcher {
             }
             cx.notify();
         }));
-        buttons = buttons.child(play).child(port).child(from).child(remove);
+        buttons = buttons
+            .child(play)
+            .children(p.pack.installed.as_ref().map(|_| play_java))
+            .child(port)
+            .child(from)
+            .child(remove);
         let mut notes = vec![trf(
-            "Nexora ports supported mod data and assets into Rust-native content. Original Java mod \
-             JARs and Java-only config/scripts are kept separately with this profile, but this build \
-             does not execute Java mod code yet: the Java compatibility runtime is not implemented. \
-             The report below shows what is genuinely active in the Rust game. All files stay on this \
-             computer, in {folder}.",
+            "Nexora inspects every installed mod and ports only features the Rust engine supports. \
+             The Rust button starts the converted profile. The Java button starts the untouched \
+             original Modrinth instance with its full original Java mod list. These are two separate \
+             launch paths: Java mods are not loaded inside the Rust engine. All files stay on this \
+             computer; Nexora does not sign in to Microsoft or download Minecraft game files. \
+             Converted files and reports live in {folder}.",
             &[("folder", &short(&p.work))],
         )];
         notes.push(format!(
@@ -611,9 +690,19 @@ impl Launcher {
         ));
         if p.java_mod_files > 0 {
             notes.push(format!(
-                "This profile lists {} Java mod JARs. NeoForge/Java mod code is not executed by Nexora yet; Play Rust starts the Rust game with only the native mods shown as ported below.",
+                "This profile lists {} Java mod JARs. Play Rust starts only converted native content; Play original Java starts the original Modrinth profile with these Java mods.",
                 p.java_mod_files
             ));
+        }
+        if p.pack.installed.is_some() && !java_available {
+            notes.push(tr(
+                "The original Java files are not fully installed yet. Open this exact instance once in Modrinth App, let it finish installing its Minecraft version, loader, libraries, assets and Java runtime, then retry. Nexora will not download these files.",
+            ).into());
+        }
+        if p.pack.installed.is_none() && p.java_mod_files > 0 {
+            notes.push(tr(
+                "This was imported from an archive, so Nexora has no original installed Java folder to launch. Choose the installed Modrinth instance folder to enable the Java fallback.",
+            ).into());
         }
         if p.retained_java_mods < p.java_mod_files {
             notes.push(format!(
