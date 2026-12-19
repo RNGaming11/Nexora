@@ -1491,9 +1491,8 @@ fn keyboard(el: Stateful<Div>, t: &Theme) -> Stateful<Div> {
     })
 }
 
-/// A button: a block with a light bevel on top and a darker lip below, its label in the pixel
-/// face. Primary (the one main action) is the violet face; Secondary a raised block; Ghost only
-/// its label until the pointer is over it.
+/// Buttons use one consistent rounded shape: the primary action is filled, secondary actions
+/// sit on a raised surface, and quiet actions stay lightweight until hovered.
 fn button(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -1504,11 +1503,6 @@ fn button(
     let label: SharedString = label.into();
     let label = SharedString::from(tr(&label).to_string());
     let t = *t;
-    let hover = match kind {
-        Kind::Primary => t.on_face.opacity(0.10),
-        Kind::Secondary => t.bevel.opacity(if t.dark { 0.10 } else { 0.35 }),
-        Kind::Ghost => t.raised,
-    };
     let base = div()
         .id(id.clone())
         .relative()
@@ -1516,39 +1510,37 @@ fn button(
         .flex_none()
         .items_center()
         .justify_center()
-        .h(px(theme::CONTROL))
-        .px(px(14.))
-        .font_family(theme::PIXEL)
-        .text_size(px(15.))
+        .h(px(if kind == Kind::Primary { 44. } else { theme::CONTROL }))
+        .px(px(if kind == Kind::Primary { 18. } else { 14. }))
+        .rounded(px(if kind == Kind::Primary { 12. } else { 10. }))
+        .font_family(theme::FONT)
+        .text_size(px(theme::night::UI.px))
         .font_weight(FontWeight::MEDIUM)
-        .cursor_pointer()
-        .child(hover_layer(&id, hover, 0., 0.));
+        .cursor_pointer();
     let base = match kind {
         Kind::Primary => base
-            .border_2()
-            .border_color(t.outline)
-            .children(blocks::edges(t.face_bevel, t.face_lip, theme::LIP))
             .bg(t.face)
-            .text_color(t.on_face),
+            .text_color(t.on_face)
+            .hover(move |style| style.bg(t.face.opacity(0.9))),
         Kind::Secondary => base
-            .border_2()
+            .bg(t.panel)
+            .border_1()
             .border_color(t.outline)
-            .children(blocks::edges(t.button_bevel, t.lip, theme::LIP))
-            .bg(t.button)
-            .text_color(t.ink),
-        Kind::Ghost => base.text_color(t.muted).hover(move |s| s.text_color(t.ink)),
+            .text_color(t.ink)
+            .hover(move |style| style.bg(t.raised)),
+        Kind::Ghost => base
+            .text_color(t.ink_soft)
+            .hover(move |style| style.bg(t.raised).text_color(t.ink)),
     };
-    // The label sits on the block's face, above its lip; pressing pushes it down.
     let base = base.child(
         div()
             .relative()
             .flex()
             .items_center()
             .gap(px(8.))
-            .pb(px(if kind == Kind::Ghost { 0. } else { 2. }))
             .child(label),
     );
-    keyboard(track_hover(base, id), &t).active(|s| s.opacity(theme::PRESSED).top(px(1.)))
+    keyboard(track_hover(base, id), &t).active(|style| style.opacity(theme::PRESSED).top(px(1.)))
 }
 
 /// Copies to the clipboard, or into `NEXORA_LAUNCHER_CLIPBOARD` when a test run sets it
