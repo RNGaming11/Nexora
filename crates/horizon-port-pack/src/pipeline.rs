@@ -40,8 +40,8 @@ fn preserve_local_mod_jars(
         .filter(|file| file.kind() == "mods" && file.jar.is_some())
     {
         let source = file.jar.take().expect("filtered source jar");
-        let name = file.file_name();
-        let safe_name = Path::new(name).file_name() == Some(std::ffi::OsStr::new(name))
+        let name = file.file_name().to_owned();
+        let safe_name = Path::new(&name).file_name() == Some(std::ffi::OsStr::new(&name))
             && !name.is_empty()
             && name != "."
             && name != ".."
