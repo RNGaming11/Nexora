@@ -1,7 +1,5 @@
-//! Shapes whose corners are cut in pixel steps, like the sky's art (docs/design-system.md, "Night").
-//! The fill and the stroke are rectangles that don't overlap, so a translucent plate keeps one
-//! opacity, and the stroke follows the steps. One canvas paints them all: a plate costs two
-//! elements, however many steps it has.
+//! Shared rounded card surfaces for the launcher, with soft borders and a single source of truth
+//! for the appearance's card fill and opacity. The legacy cut-corner helper remains for older art.
 use crate::theme::night::{self, Night};
 use gpui::{canvas, div, point, prelude::*, px, rgba, Bounds, Div, Pixels, Rgba};
 
@@ -10,8 +8,7 @@ pub fn alpha(c: u32, a: f32) -> Rgba {
     rgba(c << 8 | (a * 255.).round() as u32)
 }
 
-/// A plate: `card` at its opacity, each corner cut in two [`night::PIXEL_CORNER`] steps, with its
-/// 1 px `stroke` along the edge. Its content goes in as children, as on any div.
+/// A rounded surface with a subtle stroke, used by Home cards and sidebar notices.
 pub fn plate(n: &Night) -> Div {
     div()
         .relative()
