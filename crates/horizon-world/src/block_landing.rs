@@ -343,7 +343,7 @@ impl BlockLandingRegistry {
             Rule::Bed => {
                 // BedBlock.fallOn halves the damage multiplier. Its 0.66
                 // vertical bounce is exported through movement restitution.
-                cause(world, DamageSourceOwner::Entity, LandingDamage::Fall, distance, 0.5)?;
+                cause(world, DamageSourceOwner::Level, LandingDamage::Fall, distance, 0.5)?;
                 return Ok(());
             }
             Rule::Hay => {
