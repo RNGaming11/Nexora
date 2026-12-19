@@ -146,7 +146,9 @@ impl Launcher {
                 .items_center()
                 .justify_center()
                 .size(px(size))
-                .border_2()
+                .rounded(px(12.))
+                .overflow_hidden()
+                .border_1()
                 .border_color(t.outline)
         };
         match &instance.icon {
