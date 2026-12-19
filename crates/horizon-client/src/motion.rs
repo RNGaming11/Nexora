@@ -115,7 +115,13 @@ impl MotionResources {
             assets.registry,
             &tag("minecraft:trapdoors")?,
             &tag("minecraft:climbable")?,
-            &tag("minecraft:can_glide_through")?,
+            // CAN_GLIDE_THROUGH is not present in every supported data version
+            // (including vanilla 1.21.1). Vanilla treats an absent tag as empty.
+            &built
+                .tags
+                .get("minecraft:can_glide_through")
+                .map(|members| members.iter().cloned().collect())
+                .unwrap_or_default(),
         )?;
         Ok(Self {
             landing: crate::landing::load(root, &properties)?,
