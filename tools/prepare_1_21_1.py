@@ -101,7 +101,10 @@ def main():
     lock = json.loads(lab.LOCK.read_text(encoding="utf-8"))
     meta, client_jar = lab.import_client(lock, directory, args.minecraft_dir)
     server_source = args.server_jar
-    if server_source.is_file() and lab.digest(server_source, "sha1") != lock["minecraft"]["server_sha1"]:
+    if (
+        not server_source.is_file()
+        or lab.digest(server_source, "sha1") != lock["minecraft"]["server_sha1"]
+    ):
         server_source = None
     server_jar = lab.import_server(lock, directory, server_source)
     version_json = directory / "version.json"
