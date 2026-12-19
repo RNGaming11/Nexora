@@ -72,10 +72,10 @@ pub fn edges(top: Hsla, bottom: Hsla, lip: f32) -> [AnyElement; 2] {
 pub fn panel(t: &Theme) -> Div {
     div()
         .relative()
+        .rounded(px(14.))
         .bg(t.panel)
-        .border_2()
+        .border_1()
         .border_color(t.outline)
-        .children(edges(t.bevel, t.lip, theme::BEVEL))
 }
 
 /// A small label in a block of its colour: "Runs", "Partly", a version.
@@ -88,10 +88,11 @@ pub fn badge(label: impl Into<SharedString>, color: Hsla, t: &Theme) -> Div {
         .flex_none()
         .items_center()
         .gap(px(6.))
-        .h(px(22.))
-        .px(px(8.))
+        .h(px(24.))
+        .px(px(9.))
+        .rounded_full()
         .bg(color.opacity(tint))
-        .border_2()
+        .border_1()
         .border_color(t.outline)
         .child(div().size(px(6.)).bg(color))
         .child(
@@ -123,11 +124,11 @@ pub fn tabs<T: Copy + PartialEq + 'static>(
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .h(px(if open { 42. } else { 38. }))
+                .h(px(if open { 40. } else { 36. }))
                 .px(px(14.))
-                .border_2()
-                .border_b_0()
-                .border_color(t.outline)
+                .rounded(px(10.))
+                .border_1()
+                .border_color(if open { t.outline } else { t.side })
                 .cursor_pointer()
                 .bg(if open { t.panel } else { t.side })
                 .child(
@@ -163,7 +164,8 @@ pub fn slot(source: Option<ImageSource>, name: &str, size: f32, t: &Theme) -> Di
         .justify_center()
         .size(px(size))
         .overflow_hidden()
-        .border_2()
+        .rounded(px(12.))
+        .border_1()
         .border_color(t.outline)
         .bg(t.well);
     match source {
