@@ -2008,17 +2008,6 @@ impl Launcher {
             .relative()
             .child(account)
             .children(self.account_menu(cx));
-        let settings = shell::icon_button(
-            "nav-Settings",
-            "sliders",
-            40.,
-            self.page == Page::Settings,
-            &t,
-        )
-        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-            this.go(Page::Settings);
-            cx.notify();
-        }));
         div()
             .flex()
             .flex_none()
@@ -2037,8 +2026,7 @@ impl Launcher {
                     .flex_none()
                     .items_center()
                     .gap(px(8.))
-                    .child(account)
-                    .child(settings),
+                    .child(account),
             )
     }
 
