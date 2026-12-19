@@ -1936,20 +1936,29 @@ impl Launcher {
     fn topbar(&mut self, cx: &mut Context<Self>) -> Div {
         let t = self.theme;
         let n = t.night;
-        let mut nav = div().flex().flex_none().items_center().gap(px(4.));
-        for (page, label, _) in Page::ALL {
-            if page == Page::Settings {
-                continue;
-            }
-            nav = nav.child(
-                shell::tab(format!("nav-{label}"), tr(label), self.page == page, &t).on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| {
-                        this.go(page);
-                        cx.notify();
-                    }),
-                ),
+        let page_label = match self.page {
+            Page::Play => "Home",
+            Page::Mods => "Discover",
+            Page::Servers => "Servers",
+            Page::Versions => "Versions",
+            Page::Notes => "Patch notes",
+            Page::Settings => "Settings",
+        };
+        let header = div()
+            .flex()
+            .flex_col()
+            .justify_center()
+            .gap(px(1.))
+            .child(
+                shell::text(theme::night::MICRO, shell::c(n.muted))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("NEXORA  /  GAME HUB"),
+            )
+            .child(
+                shell::text(theme::night::TITLE, shell::c(n.ink))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr(page_label).to_string()),
             );
-        }
         // Only a signed-in account says "Microsoft account"; otherwise an offline name, or the
         // one the game made up. A signed-in one shows its face (its UUID's default skin).
         let (name, how) = self.who_plays();
@@ -2022,12 +2031,13 @@ impl Launcher {
             .flex()
             .flex_none()
             .items_center()
+            .justify_between()
             .h(px(theme::TOPBAR))
-            .pl(px(theme::PAGE_GUTTER - 14.))
-            .pr(px(12.))
+            .px(px(theme::PAGE_GUTTER))
+            .bg(plate::alpha(n.page, 0.96))
             .border_b_1()
             .border_color(plate::alpha(n.stroke, n.rule_alpha))
-            .child(nav)
+            .child(header)
             .child(
                 div()
                     .ml_auto()
@@ -2047,6 +2057,27 @@ impl Launcher {
         let n = t.night;
         self.load_packs();
         let heading = |label: String| shell::heading(label, &t);
+        let mut navigation = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .mb(px(18.))
+            .child(heading("WORKSPACE".to_string()));
+        for (page, label, icon) in Page::ALL {
+            navigation = navigation.child(
+                shell::nav_item(
+                    format!("side-nav-{label}"),
+                    tr(label).as_ref(),
+                    icon,
+                    self.page == page,
+                    &t,
+                )
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.go(page);
+                    cx.notify();
+                })),
+            );
+        }
         let add = shell::icon_button("add-instance", "plus", 24., false, &t).on_click(cx.listener(
             |this, _: &ClickEvent, _, cx| {
                 this.open_instance_dialog(None);
@@ -2054,7 +2085,6 @@ impl Launcher {
             },
         ));
         let items = self.instance_items(heading, cx);
-        let mut rows = items.len();
         let list = div()
             .flex()
             .flex_col()
@@ -2070,8 +2100,6 @@ impl Launcher {
         if !servers.is_empty() {
             list = list.child(heading(tr("SERVERS").into()));
         }
-        rows += servers.len();
-        let headings = 1 + usize::from(!servers.is_empty());
         for e in servers {
             let up = self.servers.is_up(&e.dir);
             let open = self.page == Page::Servers && self.servers.open.as_ref() == Some(&e.dir);
@@ -2222,6 +2250,7 @@ impl Launcher {
             .pb(px(12.))
             .overflow_y_scroll()
             .children(brand)
+            .child(navigation)
             .child(list)
             .child(foot)
     }
@@ -3904,7 +3933,6 @@ impl Render for Launcher {
         self.github.note_focus(window);
         self.args_focused = self.args_focus.is_focused(window);
         self.proxy_focused = self.proxy_focus.is_focused(window);
-        let size = window.viewport_size();
         let content = match self.page {
             Page::Play => self.play_page(cx),
             Page::Versions => self.versions_page(cx),
@@ -3913,7 +3941,6 @@ impl Render for Launcher {
             Page::Notes => self.notes_page(cx),
             Page::Settings => self.settings_page(cx),
         };
-        self.sky.free_replaced(window);
         // The new page fades in and rises a few pixels.
         let content = div()
             .relative()
@@ -3930,16 +3957,6 @@ impl Render for Launcher {
         let ui = ease_out_cubic((reveal - 0.3) / 0.7);
         if self.opening.is_none() && window.focused(cx).is_none() {
             window.focus(&self.root_focus);
-        }
-        let (sky, next) = self.sky.render(
-            &t.night,
-            (size.width.into(), size.height.into()),
-            window.scale_factor(),
-            window.is_window_active(),
-            Instant::now(),
-        );
-        if let Some(next) = next {
-            self.wake_sky(next, cx);
         }
         let topbar = self.topbar(cx);
         let sidebar = self.sidebar(window, cx);
@@ -4097,8 +4114,7 @@ impl Render for Launcher {
             .flex_col()
             .relative()
             .size_full()
-            .bg(t.side)
-            .child(sky)
+            .bg(t.page)
             .children(titlebar::render(&t, window))
             .child(root.flex_1().min_h_0())
             .children(titlebar::resize_handles(window))
