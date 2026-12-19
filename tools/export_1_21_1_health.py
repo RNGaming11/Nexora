@@ -16,20 +16,24 @@ SOURCE = (
     Path(__file__).resolve().parents[1]
     / "tools/java/dev/horizonlab/parity/Vanilla1211HealthExporter.java"
 )
-DAMAGE_TAG_PREFIX = "data/minecraft/tags/damage_type/"
-
-
 def export_damage_tags(server_game_jar: Path, output: Path) -> int:
     tags = {}
     with zipfile.ZipFile(server_game_jar) as archive:
         for info in archive.infolist():
             name = info.filename
-            if info.is_dir() or not name.startswith(DAMAGE_TAG_PREFIX) or not name.endswith(".json"):
+            marker = "/tags/damage_type/"
+            if info.is_dir() or not name.startswith("data/") or marker not in name or not name.endswith(".json"):
                 continue
-            relative = name[len(DAMAGE_TAG_PREFIX):-5]
-            if not relative or any(part in ("", ".", "..") for part in relative.split("/")):
+            namespace, relative = name[len("data/"):].split(marker, 1)
+            relative = relative[:-5]
+            if (
+                not namespace
+                or "/" in namespace
+                or not relative
+                or any(part in ("", ".", "..") for part in relative.split("/"))
+            ):
                 raise ValueError(f"Unsafe 1.21.1 damage tag path: {name}")
-            key = "minecraft:" + relative
+            key = namespace + ":" + relative
             if key in tags:
                 raise ValueError(f"Duplicate 1.21.1 damage tag: {key}")
             raw = archive.read(info).decode("utf-8")
