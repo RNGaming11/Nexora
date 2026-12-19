@@ -1815,11 +1815,19 @@ fn assets_folder(
 /// Where the preparation takes Minecraft's files from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MinecraftFrom {
-    /// The player's own install (any launcher's); Mojang only when none has the version and an
-    /// account that owns the game is signed in.
+    /// The player's own install (any launcher's); if missing, an eligible owner may download it.
     Install,
+    /// Strictly local: use only existing, checksum-verified game files. Never download the client.
+    LocalOnly,
     /// Mojang, for the signed-in account that owns the game ("Download and prepare").
     Mojang,
+}
+
+impl MinecraftFrom {
+    /// Whether a missing local client may fall back to a gated Mojang download.
+    fn may_download_game_files(self) -> bool {
+        !matches!(self, Self::LocalOnly)
+    }
 }
 
 /// A preparation's steps, in the order they run, as Home names them.
@@ -1908,6 +1916,11 @@ pub fn preparer(
                     sources::Resolved::Folder(dir) => dir,
                     sources::Resolved::NotFound(checked) => {
                         let not_found = sources::not_found(&version, &checked, minecraft);
+                        if !from.may_download_game_files() {
+                            return Err(format!(
+                                "{not_found}\n\nOffline preparation will not download Minecraft client files.                                  Launch this exact Minecraft {version} installation once in the official                                  Minecraft Launcher, then try again, or choose the folder containing its                                  .minecraft directory."
+                            ));
+                        }
                         download_for_owner(&pins, &own, &fetch, log).map_err(|e| not_found + &e)?;
                         own
                     }
