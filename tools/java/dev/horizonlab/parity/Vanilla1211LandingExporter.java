@@ -73,7 +73,7 @@ public final class Vanilla1211LandingExporter {
             definition.addProperty("fall", family);
             definition.addProperty("bounce", false);
 
-            if (family.equals("FarmlandBlock")) {
+            if (family.equals("FarmBlock")) {
                 Block base = (Block) farmlandBase.get(block);
                 definition.addProperty(
                     "base",
