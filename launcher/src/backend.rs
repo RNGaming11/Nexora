@@ -3067,6 +3067,8 @@ pub enum Msg {
     Session(Result<(Option<PathBuf>, Option<String>), crate::account::NoOwner>),
     /// A modpack step's line (`modpacks`).
     PackLine(String),
+    /// The current step and fraction of a modpack conversion or port.
+    PackProgress(String, f32),
     /// A modpack step ended: the pack as it now is.
     PackDone(Result<Box<crate::modpacks::Imported>, String>),
     /// Where the native-mods build is (`native_mods::Step::label`).
