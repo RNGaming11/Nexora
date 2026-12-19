@@ -136,6 +136,7 @@ impl Launcher {
                     .child(format!("{:.0}%", p * 100.)),
                 None => line.child(
                     div()
+                        .id("home-update-install")
                         .text_color(c(n.accent_hi))
                         .font_weight(FontWeight::SEMIBOLD)
                         .cursor_pointer()
