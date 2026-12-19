@@ -49,6 +49,21 @@ $PortDestination = Join-Path $Destination "ports"
 New-Item -ItemType Directory -Path $PortDestination -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $Root "ports\1.21.1") -Destination $PortDestination -Recurse
 
+# The 1.21.1 launcher preparation path uses the mapping-aware Python pipeline.
+# Bundle its local helper modules and the JDK ASM remapper source beside the release.
+$ToolsSource = Join-Path $Root "tools"
+$ToolsDestination = Join-Path $Destination "tools"
+New-Item -ItemType Directory -Path $ToolsDestination -Force | Out-Null
+Get-ChildItem -LiteralPath $ToolsSource -File -Filter "*.py" |
+    Copy-Item -Destination $ToolsDestination
+$JavaToolsSource = Join-Path $ToolsSource "java"
+if (Test-Path -LiteralPath $JavaToolsSource -PathType Container) {
+    Copy-Item -LiteralPath $JavaToolsSource -Destination $ToolsDestination -Recurse
+}
+if (-not (Test-Path -LiteralPath (Join-Path $ToolsDestination "prepare_1_21_1.py") -PathType Leaf)) {
+    throw "The packaged 1.21.1 mapping-aware preparation script is missing."
+}
+
 $Lock = Get-Content -LiteralPath (Join-Path $Destination "research-lock.json") -Raw | ConvertFrom-Json
 if ($Lock.minecraft.version -ne "1.21.1" -or $Lock.minecraft.java_major -ne 21) {
     throw "The packaged research lock does not target Minecraft 1.21.1 with Java 21."
