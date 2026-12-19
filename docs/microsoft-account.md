@@ -9,9 +9,11 @@ identities.
 
 The repository still contains the separate Microsoft/Xbox/Minecraft authentication implementation
 described below for legacy account-aware code and tests. It is not called by the desktop launcher's
-current play flow. The launcher also never downloads Minecraft client JARs, assets, loader files or
-Java runtimes: the player must install the exact instance once through Modrinth App (or another
-legitimate launcher) before using its Java fallback.
+current play flow. The desktop launcher never downloads Minecraft client JARs, assets or loader
+files. Its Java fallback also requires a Java runtime already installed by Modrinth App or on the
+computer. Rust-game preparation may fetch public supporting dependencies such as a compatible Java
+runtime or server data JAR, but it never downloads the Minecraft client JAR or requires a Microsoft
+account.
 
 ## Legacy account integration (not used by the desktop launcher)
 
