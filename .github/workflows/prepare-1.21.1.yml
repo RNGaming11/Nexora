@@ -46,6 +46,8 @@ on:
       - "ports/1.21.1/data-component-ids.json"
       - "tools/test_1_21_1_client_server.py"
       - "crates/horizon-client/src/net.rs"
+      - "crates/horizon-client/src/motion.rs"
+      - "crates/horizon-client/examples/validate_1_21_1_motion_resources.rs"
       - "crates/horizon-world/src/chunk.rs"
       - "crates/horizon-client/src/game/net_harness.rs"
       - "crates/horizon-protocol/src/packets/v1_21_1.rs"
@@ -116,6 +118,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Runtime JSON differs from independently generated output: $($check.Source)" }
           }
           cargo run -p horizon-client-render --example validate_1_21_1_resources --features minecraft-1-21-1 -- $runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate 1.21.1 motion and gameplay resource loaders
+        shell: pwsh
+        run: |
+          $runtime = Join-Path $env:HORIZON_VERSIONS '1.21.1/runtime-resources'
+          cargo run -p horizon-client --example validate_1_21_1_motion_resources --features minecraft-1-21-1 -- $runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test -p horizon-client --features minecraft-1-21-1 motion_tag_tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run protocol-767 packet codec tests
         shell: pwsh
