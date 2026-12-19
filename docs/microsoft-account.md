@@ -90,11 +90,13 @@ possible; the launcher just doesn't offer it on its own.
   last answer stands: being offline never blocks a player who passed before, and the game starts
   without a session, offline. An answer of "doesn't own" (or no profile) blocks at once.
 - **Offline single-player is explicit.** Settings → Account → Offline single-player, or
-  "Continue offline" on the owner screen, enables a local offline identity without an authenticated
-  session. The Rust client may only reuse a checksum-matching client JAR from an existing install;
-  if it is missing, preparation stops instead of downloading it. The launcher may still fetch
-  official, checksum-verified preparation dependencies such as the server-side data JAR or a Java
-  runtime. This option does not authenticate the player or bypass online-mode server checks.
+  "Continue offline" on the owner screen, allows local play without an owning account. When no
+  account session is available, the Rust game starts without an authenticated session. A valid
+  signed-in account may still be used normally; this option does not force an account offline.
+  The Rust client may only reuse a checksum-matching client JAR from an existing install; if it is
+  missing, preparation stops instead of downloading it. The launcher may still fetch official,
+  checksum-verified preparation dependencies such as the server-side data JAR or a Java runtime.
+  This option does not bypass online-mode server checks.
 - **Who isn't affected:** the game binary itself (`horizon-client`, `horizon-ctl launch`, the
   harnesses, CI), the dedicated server and `horizon-server`, the website. Offline mode is a
   client-side no-session choice; it does not manufacture account tokens or change the server's
