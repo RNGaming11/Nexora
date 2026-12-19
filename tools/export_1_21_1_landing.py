@@ -18,6 +18,7 @@ SOURCE = (
 )
 FAMILIES = {
     "Block",
+    "BedBlock",
     "HayBlock",
     "HoneyBlock",
     "SlimeBlock",
