@@ -7,18 +7,14 @@ use super::*;
 impl Launcher {
     /// Whether the screen covers the window: no owner, and either Play was refused or the player
     /// hasn't read it yet. The data question comes first.
+    /// This launcher is local-only: it never opens a Microsoft account gate.
     pub(crate) fn asking_owner(&self) -> bool {
-        (self.owner_shown() == Some(false) || sign_in_preview())
-            && (self.owner_screen_open || !self.settings.owner_notice_seen || sign_in_preview())
-            && self.opening.is_none()
+        false
     }
 
-    /// Offline single-player hides the account gate for local play; it does not create a session.
+    /// No account ownership state is used by this launcher.
     pub(crate) fn owner_shown(&self) -> Option<bool> {
-        match self.owner {
-            Some(false) if self.settings.dev_offline => None,
-            owner => owner,
-        }
+        None
     }
 
     /// Opens the screen and starts the sign-in on it.
