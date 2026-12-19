@@ -144,7 +144,7 @@ def export(named_server_jar: Path, server_game_jar: Path, server_libraries: list
         server_libraries,
         SOURCE,
         EXPORTER,
-        [str(output)],
+        [str(output), str(server_game_jar)],
         output,
         "health",
     )
