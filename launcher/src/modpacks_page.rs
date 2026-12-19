@@ -669,12 +669,13 @@ impl Launcher {
             }
             cx.notify();
         }));
-        buttons = buttons
-            .child(play)
-            .children(p.pack.installed.as_ref().map(|_| play_java))
-            .child(port)
-            .child(from)
-            .child(remove);
+        buttons = buttons.child(play);
+        if p.pack.format == "instance" {
+            // Keep the Java fallback visible even when shared Modrinth metadata is ambiguous;
+            // it stays disabled until the exact local game/loader profile is identified.
+            buttons = buttons.child(play_java);
+        }
+        buttons = buttons.child(port).child(from).child(remove);
         let mut notes = vec![trf(
             "Nexora inspects every installed mod and ports only features the Rust engine supports. \
              The Rust button starts the converted profile. The Java button starts the untouched \
@@ -699,9 +700,13 @@ impl Launcher {
                 "The original Java files are not fully installed yet. Open this exact instance once in Modrinth App, let it finish installing its Minecraft version, loader, libraries, assets and Java runtime, then retry. Nexora will not download these files.",
             ).into());
         }
-        if p.pack.installed.is_none() && p.java_mod_files > 0 {
+        if p.pack.format == "instance" && p.pack.installed.is_none() {
             notes.push(tr(
-                "This was imported from an archive, so Nexora has no original installed Java folder to launch. Choose the installed Modrinth instance folder to enable the Java fallback.",
+                "The original Java launch is not enabled because Nexora could not safely identify the exact local Minecraft and loader profile for this instance. Newer Modrinth App versions keep that selection in their shared app database. Rust conversion can still continue; Nexora will not guess and launch a different profile.",
+            ).into());
+        } else if p.pack.format != "instance" && p.pack.installed.is_none() && p.java_mod_files > 0 {
+            notes.push(tr(
+                "This import came from an archive and has no original installed Java folder to launch. Choose the installed Modrinth instance folder to enable the Java fallback.",
             ).into());
         }
         if p.retained_java_mods < p.java_mod_files {
