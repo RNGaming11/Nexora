@@ -41,7 +41,7 @@ public final class Vanilla1211MovementExporter {
         var states = new ListTag();
         var defaults = new CompoundTag();
         for (var state : Block.BLOCK_STATE_REGISTRY) {
-            states.add(BlockState.FULL_CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow());
+            states.add(BlockState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow());
             if (state == state.getBlock().defaultBlockState()) {
                 defaults.putInt(
                     BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),
@@ -62,7 +62,7 @@ public final class Vanilla1211MovementExporter {
             definitions.put(BuiltInRegistries.BLOCK.getKey(block).toString(), data);
         }
 
-        int dataVersion = SharedConstants.getCurrentVersion().dataVersion().version();
+        int dataVersion = SharedConstants.getCurrentVersion().getDataVersion().getVersion();
         var registry = new CompoundTag();
         registry.putInt("DataVersion", dataVersion);
         registry.put("states", states.copy());
