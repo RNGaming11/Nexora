@@ -420,6 +420,33 @@ impl Launcher {
             );
         if !editing {
             body = body.child(self.kind_tabs(cx));
+            body = body.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(
+                        button(
+                            "convert-java-modpack",
+                            "Convert a Java modpack or instance…",
+                            Kind::Secondary,
+                            &t,
+                        )
+                        .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.instances.dialog = None;
+                            this.pack_open = None;
+                            this.show_modpack(None);
+                            cx.notify();
+                        })),
+                    )
+                    .child(
+                        text(theme::CAPTION)
+                            .text_color(t.muted)
+                            .child(
+                                "Create a separate native Rust profile from a .mrpack,                                  CurseForge pack or installed Java instance. Supported content                                  is converted; Java code mods need native Rust ports.",
+                            ),
+                    ),
+            );
         }
         if java {
             body = body.child(self.java_choice_rows(cx));
