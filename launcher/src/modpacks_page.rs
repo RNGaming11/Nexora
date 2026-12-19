@@ -691,12 +691,12 @@ impl Launcher {
             if java_available {
                 buttons = buttons.child(java_buttons);
             } else {
-                buttons = buttons.child(button(
+                buttons = buttons.child(disabled(button(
                     "pack-java-unavailable",
                     "Java fallback unavailable",
                     Kind::Ghost,
                     &t,
-                ).tooltip("Run this Modrinth instance once so Nexora can identify its local version files."));
+                )));
             }
         }
         buttons = buttons.child(port).child(from).child(remove);
