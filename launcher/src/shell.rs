@@ -30,41 +30,37 @@ pub fn text(step: Step, color: Hsla) -> Div {
 pub fn sidebar_plate(t: &Theme) -> Div {
     let n = t.night;
     div()
-        .bg(alpha(n.card, n.card_alpha))
+        .bg(c(n.side))
         .border_r_1()
         .border_color(alpha(n.stroke, n.stroke_alpha))
 }
 
 /// A plate behind a selected row or tab: `card_hi`, its corners cut in `steps` pixel steps.
-fn selected(steps: usize, t: &Theme) -> Div {
+fn selected(_steps: usize, t: &Theme) -> Div {
     let n = t.night;
-    cut(
-        night::PIXEL_CORNER,
-        steps,
-        Some(alpha(n.card_hi, n.card_hi_alpha)),
-        Some((alpha(n.stroke, n.stroke_alpha * 1.5), 1.)),
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
-}
-
-/// The same shape, fading in while the pointer is over `id`, at half the selected plate's
-/// opacity.
-fn hovered(id: &SharedString, steps: usize, t: &Theme) -> gpui::AnyElement {
-    let n = t.night;
-    let layer = move || {
-        cut(
-            night::PIXEL_CORNER,
-            steps,
-            Some(alpha(n.card_hi, n.card_hi_alpha * 0.5)),
-            None,
-        )
+    div()
         .absolute()
         .top_0()
         .left_0()
         .size_full()
+        .rounded(px(11.))
+        .bg(alpha(n.card_hi, n.card_hi_alpha))
+        .border_1()
+        .border_color(alpha(n.stroke, n.stroke_alpha * 1.5))
+}
+
+/// The same shape, fading in while the pointer is over `id`, at half the selected plate's
+/// opacity.
+fn hovered(id: &SharedString, _steps: usize, t: &Theme) -> gpui::AnyElement {
+    let n = t.night;
+    let layer = move || {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .rounded(px(11.))
+            .bg(alpha(n.card_hi, n.card_hi_alpha * 0.58))
     };
     hover_fade(id, layer, |d, a| d.opacity(a))
 }
@@ -79,8 +75,9 @@ pub fn row(id: impl Into<SharedString>, selected_now: bool, t: &Theme) -> Statef
         .flex()
         .items_center()
         .gap(px(12.))
-        .h(px(52.))
-        .px(px(8.))
+        .h(px(54.))
+        .px(px(9.))
+        .rounded(px(11.))
         .cursor_pointer();
     let d = if selected_now {
         d.child(selected(2, t))
@@ -123,9 +120,9 @@ pub fn heading(label: impl Into<SharedString>, t: &Theme) -> Div {
         .flex()
         .items_center()
         .justify_between()
-        .h(px(32.))
-        .px(px(8.))
-        .mt(px(8.))
+        .h(px(36.))
+        .px(px(10.))
+        .mt(px(12.))
         .child(
             text(night::CAPTION, c(t.night.muted))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -142,8 +139,9 @@ pub fn tab(id: impl Into<SharedString>, label: &str, active: bool, t: &Theme) ->
         .relative()
         .flex()
         .items_center()
-        .h(px(32.))
+        .h(px(36.))
         .px(px(14.))
+        .rounded(px(9.))
         .cursor_pointer();
     let d = if active {
         d.child(selected(1, t))
@@ -161,6 +159,46 @@ pub fn tab(id: impl Into<SharedString>, label: &str, active: bool, t: &Theme) ->
         ),
         t,
     )
+}
+
+/// A full-width item in the launcher's vertical navigation.
+pub fn nav_item(
+    id: impl Into<SharedString>,
+    label: &str,
+    icon: &'static str,
+    active: bool,
+    t: &Theme,
+) -> Stateful<Div> {
+    let id = id.into();
+    let n = t.night;
+    let base = div()
+        .id(id.clone())
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .h(px(42.))
+        .px(px(12.))
+        .rounded(px(11.))
+        .cursor_pointer()
+        .child(crate::blocks::icon(
+            icon,
+            17.,
+            c(if active { n.accent_hi } else { n.muted }),
+        ))
+        .child(
+            text(night::UI, c(if active { n.ink } else { n.ink_soft }))
+                .font_weight(if active { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+                .child(label.to_string()),
+        );
+    let base = if active {
+        base.bg(alpha(n.card_hi, n.card_hi_alpha))
+            .border_1()
+            .border_color(alpha(n.stroke, n.stroke_alpha))
+    } else {
+        base.hover(|style| style.bg(alpha(n.card_hi, n.card_hi_alpha * 0.62)))
+    };
+    keyboard(track_hover(base, id), t)
 }
 
 /// A square button with one icon (Settings, the sidebar's `+`), cut in one step.
@@ -181,6 +219,7 @@ pub fn icon_button(
         .items_center()
         .justify_center()
         .size(px(size))
+        .rounded(px(10.))
         .cursor_pointer();
     let d = if active {
         d.child(selected(1, t))
@@ -212,22 +251,14 @@ pub fn chip(id: impl Into<SharedString>, t: &Theme) -> Stateful<Div> {
         .min_w_0()
         .items_center()
         .gap(px(10.))
-        .h(px(40.))
-        .pl(px(6.))
-        .pr(px(12.))
+        .h(px(42.))
+        .pl(px(8.))
+        .pr(px(14.))
+        .rounded(px(12.))
+        .bg(alpha(n.card, n.card_alpha))
+        .border_1()
+        .border_color(alpha(n.stroke, n.stroke_alpha))
         .cursor_pointer()
-        .child(
-            cut(
-                night::PIXEL_CORNER,
-                1,
-                Some(alpha(n.card, n.card_alpha)),
-                Some((alpha(n.stroke, n.stroke_alpha), 1.)),
-            )
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full(),
-        )
         .child(hovered(&id, 1, t));
     keyboard(track_hover(d, id), t)
 }
@@ -265,31 +296,18 @@ pub fn action(id: impl Into<SharedString>, kind: Action, t: &Theme) -> Stateful<
     let d = match kind {
         Action::Main => d
             .h(px(night::PLAY))
-            .px(px(28.))
+            .px(px(24.))
+            .rounded(px(13.))
             .text_size(px(night::TITLE.px))
             .font_weight(FontWeight::BOLD)
             .text_color(c(n.on_accent))
-            .child(fill(cut(
-                night::PIXEL_CORNER,
-                1,
-                Some(alpha(n.accent, 1.)),
-                None,
-            )))
-            .child(hover_fade(
-                &id,
-                move || {
-                    fill(cut(
-                        night::PIXEL_CORNER,
-                        1,
-                        Some(alpha(n.on_accent, 0.12)),
-                        None,
-                    ))
-                },
-                |d, a| d.opacity(a),
-            )),
+            .bg(alpha(n.accent, 1.))
+            .child(hover_fade(&id, round, move |d, a| {
+                d.bg(alpha(n.on_accent, 0.12 * a))
+            })),
         Action::Raised => d
             .h(px(theme::CONTROL))
-            .rounded(px(night::RADIUS_CONTROL))
+            .rounded(px(10.))
             .bg(alpha(n.card_hi, n.card_hi_alpha))
             .border_1()
             .border_color(alpha(n.stroke, n.stroke_alpha))
@@ -299,10 +317,10 @@ pub fn action(id: impl Into<SharedString>, kind: Action, t: &Theme) -> Stateful<
             })),
         Action::Quiet => d
             .h(px(theme::CONTROL))
-            .rounded(px(night::RADIUS_CONTROL))
+            .rounded(px(10.))
             .text_color(c(n.ink_soft))
             .child(hover_fade(&id, round, move |d, a| {
-                d.bg(alpha(n.card_hi, n.card_hi_alpha * 0.5 * a))
+                d.bg(alpha(n.card_hi, n.card_hi_alpha * 0.6 * a))
             })),
     };
     keyboard(track_hover(d, id), t).active(|s| s.opacity(theme::PRESSED))
