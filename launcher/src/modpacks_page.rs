@@ -250,7 +250,7 @@ impl Launcher {
                 ));
             }
             page = page
-                .child(section_title("Installed Modrinth App profiles", "folder", &t))
+                .child(section_title("Installed Modrinth App profiles", "archive", &t))
                 .child(rows);
         }
         if busy || !self.pack_log.is_empty() {
