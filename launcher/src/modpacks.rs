@@ -455,9 +455,10 @@ pub fn profile_home(work: &Path) -> PathBuf {
     work.join("home")
 }
 
-/// Turns the game's command into this pack's profile: its own home (the player's options.txt
-/// copied in the first time, so keys and video settings carry over) and its carried-over mods.
-/// A modpack from Horizon's registry (`horizon-packs/<id>/`) plays its own profile the same way.
+/// Turns the game's command into this profile: its own home (the player's options.txt is
+/// copied in the first time) and only the Rust-native mods carried over from Java data.
+/// Original Java mod JARs are deliberately not passed to the Rust process.
+/// A registry pack (`horizon-packs/<id>/`) uses its own profile setup.
 pub fn apply_profile(cmd: &mut Command, work: &Path) -> Result<(), String> {
     if horizon_pack::is_pack(work) {
         return horizon_pack::apply(cmd, work);
