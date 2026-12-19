@@ -29,6 +29,9 @@ pub struct Pack {
     /// Local files for an installed source instance. Archive imports have no source runtime.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installed: Option<InstalledGame>,
+    /// Original instance directory, used to offer an explicit local Java version-profile choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_instance: Option<PathBuf>,
 }
 
 /// The original Java installation to use as a fallback when some mods cannot be converted.
@@ -338,6 +341,7 @@ fn instance(dir: &Path) -> Result<Pack, String> {
         pack.loader_version = detected.loader_version.clone();
     }
     pack.installed = detected.installed;
+    pack.source_instance = Some(dir.to_path_buf());
     let mods = if game.join("mods").is_dir() {
         game.join("mods")
     } else {
@@ -670,6 +674,99 @@ fn normalize_loader(loader: &str) -> String {
     }
 }
 
+/// Returns local Java version profiles that match the instance's known game version and loader.
+/// When Modrinth App stores the selected profile only in app.db, this list is presented to the
+/// player for an explicit choice; the launcher never guesses among shared profiles.
+pub fn installed_java_profiles(
+    profile: &Path,
+    expected_minecraft: &str,
+    expected_loader: &str,
+) -> Result<Vec<InstalledGame>, String> {
+    let game = game_dir(profile)?;
+    let mut roots = vec![game.clone()];
+    for ancestor in profile.ancestors().skip(1).take(4) {
+        let meta = ancestor.join("meta");
+        if meta.join("versions").is_dir() && !roots.contains(&meta) {
+            roots.push(meta);
+        }
+    }
+    let expected_loader = normalize_loader(expected_loader);
+    let mut found = Vec::<(usize, String, InstalledGame)>::new();
+    for (rank, root) in roots.iter().enumerate() {
+        let Ok(entries) = fs::read_dir(root.join("versions")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if !entry.path().is_dir() {
+                continue;
+            }
+            let id = entry.file_name().to_string_lossy().into_owned();
+            let version_file = entry.path().join(format!("{id}.json"));
+            let Ok(text) = fs::read_to_string(version_file) else {
+                continue;
+            };
+            let Ok(value) = serde_json::from_str::<Value>(&text) else {
+                continue;
+            };
+            let game_version = value
+                .get("inheritsFrom")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    value
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or(&id)
+                        .split('-')
+                        .next()
+                        .filter(|value| value.starts_with("1.") && value.contains('.'))
+                        .unwrap_or("")
+                        .to_owned()
+                });
+            if !expected_minecraft.is_empty() && game_version != expected_minecraft {
+                continue;
+            }
+            let mut loader = String::new();
+            for library in value["libraries"].as_array().into_iter().flatten() {
+                let Some(name) = library["name"].as_str() else { continue };
+                for (coordinate, kind) in [
+                    ("net.neoforged:neoforge:", "neoforge"),
+                    ("net.minecraftforge:forge:", "forge"),
+                    ("net.fabricmc:fabric-loader:", "fabric"),
+                    ("org.quiltmc:quilt-loader:", "quilt"),
+                ] {
+                    if name.starts_with(coordinate) {
+                        loader = kind.to_owned();
+                        break;
+                    }
+                }
+                if !loader.is_empty() { break; }
+            }
+            if loader.is_empty() {
+                loader = normalize_loader(
+                    value.get("id").and_then(Value::as_str).unwrap_or(&id)
+                );
+            }
+            if !expected_loader.is_empty() && loader != expected_loader {
+                continue;
+            }
+            found.push((
+                rank,
+                id.clone(),
+                InstalledGame {
+                    game_dir: game.clone(),
+                    minecraft_dir: root.clone(),
+                    version_id: id,
+                },
+            ));
+        }
+    }
+    found.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    // Prefer the profile-local copy of a version over the shared one with the same id.
+    found.dedup_by(|a, b| a.1 == b.1);
+    Ok(found.into_iter().map(|(_, _, profile)| profile).collect())
+}
+
 /// Resolve the game root for both mod and resource-pack instance imports.
 pub fn game_dir(dir: &Path) -> Result<PathBuf, String> {
     [".minecraft", "minecraft", "."]
@@ -801,6 +898,43 @@ mod tests {
         assert_eq!(
             selected.installed.as_ref().map(|install| install.version_id.as_str()),
             Some("1.21.1-neoforge-21.1.259")
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn lists_shared_java_profiles_without_selecting_one_automatically() {
+        let dir = std::env::temp_dir().join(format!(
+            "horizon-modrinth-profiles-{}",
+            std::process::id()
+        ));
+        let meta = dir.join("meta");
+        for (id, library) in [
+            ("1.21.1-neoforge-21.1.200", "21.1.200"),
+            ("1.21.1-neoforge-21.1.259", "21.1.259"),
+            ("1.21.1-fabric-0.16.10", "0.16.10"),
+        ] {
+            let version = meta.join("versions").join(id);
+            fs::create_dir_all(&version).unwrap();
+            let lib = if id.contains("fabric") {
+                format!("net.fabricmc:fabric-loader:{library}")
+            } else {
+                format!("net.neoforged:neoforge:{library}")
+            };
+            fs::write(
+                version.join(format!("{id}.json")),
+                format!(
+                    r#"{{"id":"{id}","inheritsFrom":"1.21.1","libraries":[{{"name":"{lib}"}}]}}"#
+                ),
+            )
+            .unwrap();
+        }
+        let profile = dir.join("profiles/local");
+        fs::create_dir_all(profile.join(".minecraft/mods")).unwrap();
+        let candidates = installed_java_profiles(&profile, "1.21.1", "neoforge").unwrap();
+        assert_eq!(
+            candidates.iter().map(|p| p.version_id.as_str()).collect::<Vec<_>>(),
+            ["1.21.1-neoforge-21.1.200", "1.21.1-neoforge-21.1.259"]
         );
         fs::remove_dir_all(dir).unwrap();
     }
