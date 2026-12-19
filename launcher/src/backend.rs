@@ -895,7 +895,7 @@ pub fn disk_use(tag: &str) -> u64 {
 }
 
 /// The Minecraft version a Nexora build targets, from its research-lock.json.
-pub fn game_version(tag: &str) -> String {
+pub pub(super) fn game_version(tag: &str) -> String {
     game_version_at(&version_dir(tag))
 }
 
