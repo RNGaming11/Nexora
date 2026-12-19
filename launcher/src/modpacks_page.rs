@@ -108,13 +108,12 @@ impl Launcher {
         self.pack_busy = false;
         match result {
             Ok(pack) => {
-                self.pack_stage = if pack.java_mod_files > 0 {
-                    format!(
-                        "Rust profile ready; {}/{} Java mod JARs retained but not loaded",
-                        pack.retained_java_mods, pack.java_mod_files
-                    )
+                self.pack_stage = if !pack.mods.is_empty() {
+                    format!("Rust profile ready; {} Rust-native mods active", pack.mods.len())
+                } else if pack.portable > 0 {
+                    format!("Scan complete; {} mod JARs have Rust-portable content", pack.portable)
                 } else {
-                    "Rust profile ready".into()
+                    "Scan complete; no Rust-compatible mod content found yet".into()
                 };
                 self.pack_progress = 1.0;
                 self.mods.report_list.reset();
@@ -137,7 +136,8 @@ impl Launcher {
             .selected()
             .filter(|tag| backend::is_prepared(tag))
             .map(|tag| backend::resources(tag));
-        self.pack_job(move |log| modpacks::import_and_port(&path, resources.as_deref(), log));
+        // First scan and classify. Porting is a separate action shown after the report is ready.
+        self.pack_job(move |log| modpacks::import(&path, log));
     }
 
     fn choose_pack(&mut self, folder: bool, cx: &mut Context<Self>) {
@@ -157,11 +157,9 @@ impl Launcher {
             if let Ok(Ok(Some(mut paths))) = paths.await {
                 if let Some(path) = paths.pop() {
                     let _ = this.update(cx, |this, cx| {
-                        // Import, inspect, fetch and carry over supported content in one pass.
-                        // The imported pack becomes its own native Rust profile automatically.
-                        this.pack_job(move |log| {
-                            modpacks::import_and_port(&path, resources.as_deref(), log)
-                        });
+                        // Scan the selected profile and build its per-mod coverage report first.
+                        // The player chooses which supported content to carry into Rust afterwards.
+                        this.pack_job(move |log| modpacks::import(&path, log));
                         cx.notify();
                     });
                 }
@@ -313,16 +311,16 @@ impl Launcher {
             .flex_wrap()
             .items_center()
             .gap(px(8.))
-            .child(pick("create-rust-from-pack", "From a modpack file…", false))
-            .child(pick("create-rust-from-instance", "Browse for an instance folder…", true))
+            .child(pick("create-rust-from-pack", "Scan a modpack file…", false))
+            .child(pick("create-rust-from-instance", "Scan an installed instance folder…", true))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(tr(
-                "Nexora scans installed Modrinth App profiles automatically. Convert to Rust creates a separate profile and shows which mod data can be carried into the Rust game. Play Rust uses only the converted content; Play original Java starts the original installed instance with its full Java mod list. Run the instance once in Modrinth App first so its game, loader, libraries, assets and Java runtime are installed locally. Nexora never signs into Microsoft or downloads Minecraft game files. Conversion does not modify the original profile.",
+                "Nexora scans installed Modrinth App profiles automatically. Scan an instance to create a separate Nexora profile and show a per-mod Ported, Partial or Not yet report. Review the report, then use Port to carry supported content into the Rust game. Play Rust uses only content successfully carried over; Play original Java starts the untouched Modrinth instance with its full Java mod list. Run the instance once in Modrinth App first so its game, loader, libraries, assets and Java runtime are installed locally. Nexora never signs into Microsoft or downloads Minecraft client files. The original profile is never modified.",
             )));
         let mut page = div()
             .flex()
             .flex_col()
             .gap(px(16.))
-            .child(section_title("Create a Rust instance", "archive", &t))
+            .child(section_title("Scan a modrinth instance", "archive", &t))
             .child(actions);
 
         let detected = modpacks::modrinth_profiles();
@@ -332,7 +330,7 @@ impl Launcher {
                 let source = path.clone();
                 let action = button(
                     format!("convert-modrinth-profile-{i}"),
-                    "Convert to Rust",
+                    "Scan instance",
                     Kind::Secondary,
                     &t,
                 );
