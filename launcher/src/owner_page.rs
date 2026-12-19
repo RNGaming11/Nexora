@@ -13,8 +13,7 @@ impl Launcher {
             && self.opening.is_none()
     }
 
-    /// `owner` as the window shows it: the developer option that lets offline names play without
-    /// an owner (`dev_options`) hides the gate, as if the keychain hadn't answered yet.
+    /// Offline single-player hides the account gate for local play; it does not create a session.
     pub(crate) fn owner_shown(&self) -> Option<bool> {
         match self.owner {
             Some(false) if self.settings.dev_offline => None,
@@ -75,15 +74,15 @@ impl Launcher {
                     .child(tr("Sign in to play").to_string()),
             )
             .child(line(
-                "Nexora needs a Microsoft account that owns Minecraft: Java Edition, like other launchers.",
+                "A Microsoft account is required for authenticated online play and Mojang game downloads.",
                 n.ink_soft,
             ))
             .child(line(
-                "No Minecraft install needed: Nexora downloads it from Mojang for your account.",
+                "You can continue offline using Minecraft files already installed on this PC.",
                 n.ink_soft,
             ))
             .child(line(
-                "Your worlds, offline names and settings stay where they are.",
+                "Offline play does not create an authenticated account or allow online-mode servers.",
                 n.muted,
             ));
         let raised = || {
@@ -187,6 +186,16 @@ impl Launcher {
             .gap(px(10.))
             .mt(px(14.))
             .children(main)
+            .child(
+                shell::action("owner-offline", shell::Action::Raised, &t)
+                    .child(shell::label(tr("Continue offline").to_string()))
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.settings.dev_offline = true;
+                        this.settings.save();
+                        this.close_owner_screen();
+                        cx.notify();
+                    })),
+            )
             .child(
                 shell::action("owner-later", shell::Action::Quiet, &t)
                     .child(shell::label(tr("Not now").to_string()))
