@@ -76,9 +76,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=None)
     parser.add_argument("--force", action="store_true")
-    parser.add_argument("--minecraft-dir", type=Path, required=True,
-                        help="the player's installed Minecraft 1.21.1 game directory")
-    parser.add_argument("--server-jar", type=Path, required=True,
+    parser.add_argument("--minecraft-dir", type=Path,
+                        help="import the player's installed Minecraft 1.21.1 game directory")
+    parser.add_argument("--server-jar", type=Path,
                         help="the verified 1.21.1 server jar supplied by the launcher")
     args = parser.parse_args()
 
@@ -95,26 +95,44 @@ def main():
     if entry is None or entry.get("type") != "release":
         raise SystemExit(f"Mojang's official manifest does not list {VERSION} as a release")
 
-    # Import the player's installed client JAR and version JSON first. The launcher
-    # supplies the already checksum-verified server JAR; no Minecraft client JAR is
-    # downloaded by this workflow.
-    lock = json.loads(lab.LOCK.read_text(encoding="utf-8"))
-    meta, client_jar = lab.import_client(lock, directory, args.minecraft_dir)
-    server_source = args.server_jar
-    if (
-        not server_source.is_file()
-        or lab.digest(server_source, "sha1") != lock["minecraft"]["server_sha1"]
-    ):
-        server_source = None
-    server_jar = lab.import_server(lock, directory, server_source)
+    if (args.minecraft_dir is None) != (args.server_jar is None):
+        raise ValueError("--minecraft-dir and --server-jar must be supplied together")
+
     version_json = directory / "version.json"
-    shutil.copyfile(directory / "manifest.json", version_json)
-    if meta.get("id") != VERSION:
-        raise ValueError(f"Installed metadata identifies itself as {meta.get('id')!r}")
+    artifacts = {}
+    if args.minecraft_dir is None:
+        # Development/CI mode: fetch the official game artifacts, as before.
+        if args.force or not version_json.exists() or lab.digest(version_json, "sha1") != entry["sha1"]:
+            version_json.write_bytes(version_port.fetch_json(entry["url"], entry["sha1"]))
+        meta = json.loads(version_json.read_text(encoding="utf-8"))
+        if meta.get("id") != VERSION:
+            raise ValueError(f"Official metadata identifies itself as {meta.get('id')!r}")
+        for key in ("client", "server"):
+            item = meta["downloads"][key]
+            path = jars / f"{key}.jar"
+            if args.force and path.exists():
+                path.unlink()
+            artifacts[key] = lab.download(item["url"], path, item["sha1"])
+    else:
+        # Launcher mode: verify the installed client and supplied server JAR against
+        # the same pinned manifest before using either as a preparation input.
+        lock = json.loads(lab.LOCK.read_text(encoding="utf-8"))
+        meta, client_jar = lab.import_client(lock, directory, args.minecraft_dir)
+        server_source = args.server_jar
+        if (
+            not server_source.is_file()
+            or lab.digest(server_source, "sha1") != lock["minecraft"]["server_sha1"]
+        ):
+            server_source = None
+        server_jar = lab.import_server(lock, directory, server_source)
+        shutil.copyfile(directory / "manifest.json", version_json)
+        if meta.get("id") != VERSION:
+            raise ValueError(f"Installed metadata identifies itself as {meta.get('id')!r}")
+        artifacts.update({"client": client_jar, "server": server_jar})
+        print("Imported the installed Minecraft 1.21.1 client JAR after SHA-1 verification", flush=True)
+
     if not {"client_mappings", "server_mappings"} <= meta["downloads"].keys():
         raise ValueError("Mojang's official client and server mappings are required for Minecraft 1.21.1")
-
-    artifacts = {"client": client_jar, "server": server_jar}
     for key in ("client_mappings", "server_mappings"):
         item = meta["downloads"][key]
         path = mappings / f"{key}.txt"
