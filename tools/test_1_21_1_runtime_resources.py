@@ -157,6 +157,37 @@ class RuntimeResources1211Tests(unittest.TestCase):
         )
         return path
 
+    def _health_resources(self, root: Path) -> Path:
+        path = root / "health"
+        path.mkdir()
+        (path / "player-float-ids.json").write_text(
+            json.dumps({"health": 6, "absorption": 15}), encoding="utf-8"
+        )
+        (path / "damage-catalog.json").write_text(
+            json.dumps({
+                "data_version": 3955,
+                "types": [
+                    {
+                        "id": name,
+                        "message_id": name.split(":")[1],
+                        "exhaustion": "00000000",
+                        "scaling": "never",
+                        "effects": "hurt",
+                        "death_message_type": "default",
+                    }
+                    for name in (
+                        "minecraft:fall", "minecraft:stalagmite", "minecraft:starve"
+                    )
+                ],
+            }),
+            encoding="utf-8",
+        )
+        (path / "damage-tags.json").write_text(
+            json.dumps({"minecraft:bypasses_armor": json.dumps({"values": []})}),
+            encoding="utf-8",
+        )
+        return path
+
     def test_builds_bundle_with_inventory_data_and_base_assets(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -165,7 +196,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
             self._jar(client)
             self._jar(server)
             reports = self._reports(root)
-            manifest = build(client, server, reports, output, self._heightmap(), self._gameplay(root), self._behaviours(root), self._entity_types(root), *self._collision_files(root), self._attributes(root), self._movement_properties(root), self._landing_definitions(root))
+            manifest = build(client, server, reports, output, self._heightmap(), self._gameplay(root), self._behaviours(root), self._entity_types(root), *self._collision_files(root), self._attributes(root), self._movement_properties(root), self._landing_definitions(root), self._health_resources(root))
             self.assertEqual(
                 (manifest["minecraft_version"], manifest["data_version"], manifest["protocol_version"]),
                 ("1.21.1", 3955, 767),
@@ -174,7 +205,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
                 "assets/minecraft/models/block/stone.json",
                 "data/minecraft/tags/block/blocks_motion.json",
                 "builtin-registry-ids.json", "registries.json", "commands.json",
-                "facts.json", "heightmap-predicates.json", "gameplay-facts.json", "block-behaviours.json", "entity-types.json", "cached-collision.nbt", "occlusion.nbt", "attributes.json", "movement-properties.nbt", "landing-definitions.json", "model-states.json", "items.json",
+                "facts.json", "heightmap-predicates.json", "gameplay-facts.json", "block-behaviours.json", "entity-types.json", "cached-collision.nbt", "occlusion.nbt", "attributes.json", "movement-properties.nbt", "landing-definitions.json", "player-float-ids.json", "damage-catalog.json", "damage-tags.json", "model-states.json", "items.json",
                 "biome-parameters/plains.json", "horizon-resources.json",
             ):
                 self.assertTrue((output / name).is_file(), name)
@@ -185,7 +216,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
                 model_states["minecraft:oak_log"]["schema"],
                 {"axis": {"named": ["y", "x", "z"]}},
             )
-            rebuilt = build(client, server, reports, output, self._heightmap(), self._gameplay(root), self._behaviours(root), self._entity_types(root), *self._collision_files(root), self._attributes(root), self._movement_properties(root), self._landing_definitions(root))
+            rebuilt = build(client, server, reports, output, self._heightmap(), self._gameplay(root), self._behaviours(root), self._entity_types(root), *self._collision_files(root), self._attributes(root), self._movement_properties(root), self._landing_definitions(root), self._health_resources(root))
             self.assertEqual(rebuilt["client_jar_sha1"], manifest["client_jar_sha1"])
 
     def test_accepts_target_version_without_later_item_and_biome_reports(self):
@@ -204,7 +235,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
             (reports / "biome_parameters").rmdir()
             (reports / "items.json").write_text('{"minecraft:stone":{"max_stack_size":64}}', encoding="utf-8")
 
-            manifest = build(client, server, reports, output, self._heightmap(), self._gameplay(root), self._behaviours(root), self._entity_types(root), *self._collision_files(root), self._attributes(root), self._movement_properties(root), self._landing_definitions(root))
+            manifest = build(client, server, reports, output, self._heightmap(), self._gameplay(root), self._behaviours(root), self._entity_types(root), *self._collision_files(root), self._attributes(root), self._movement_properties(root), self._landing_definitions(root), self._health_resources(root))
             self.assertEqual(manifest["item_component_item_count"], 0)
             self.assertEqual(manifest["biome_parameter_file_count"], 0)
             self.assertEqual(manifest["gameplay_fact_state_count"], 5)
@@ -217,6 +248,8 @@ class RuntimeResources1211Tests(unittest.TestCase):
             self.assertEqual(manifest["attribute_entity_supplier_count"], 2)
             self.assertGreater(manifest["movement_properties_bytes"], 0)
             self.assertEqual(manifest["landing_definition_count"], 3)
+            self.assertEqual(manifest["damage_type_count"], 3)
+            self.assertEqual(manifest["damage_tag_count"], 1)
             self.assertTrue((output / "gameplay-facts.json").is_file())
             self.assertTrue((output / "block-behaviours.json").is_file())
             self.assertTrue((output / "entity-types.json").is_file())
@@ -225,6 +258,9 @@ class RuntimeResources1211Tests(unittest.TestCase):
             self.assertTrue((output / "attributes.json").is_file())
             self.assertTrue((output / "movement-properties.nbt").is_file())
             self.assertTrue((output / "landing-definitions.json").is_file())
+            self.assertTrue((output / "player-float-ids.json").is_file())
+            self.assertTrue((output / "damage-catalog.json").is_file())
+            self.assertTrue((output / "damage-tags.json").is_file())
             self.assertTrue((output / "items-report.json").is_file())
             self.assertFalse((output / "items.json").exists())
             self.assertTrue((output / "data/minecraft/worldgen/biome/plains.json").is_file())
@@ -251,6 +287,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
                     self._attributes(root),
                     self._movement_properties(root),
                     self._landing_definitions(root),
+                    self._health_resources(root),
                 )
 
 
