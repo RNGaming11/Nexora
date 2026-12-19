@@ -320,6 +320,9 @@ fn instance(dir: &Path) -> Result<Pack, String> {
         }
     }
     let game = game_dir(dir)?;
+    if pack.loader.is_empty() {
+        pack.loader = detect_loader_from_mods(&game.join("mods"));
+    }
     let detected = detect_instance_version(
         dir,
         &game,
@@ -553,7 +556,14 @@ fn detect_instance_version(
     } else {
         let best_rank = candidates.iter().map(|candidate| candidate.0).min().unwrap();
         candidates.retain(|candidate| candidate.0 == best_rank);
-        if candidates.len() == 1 {
+        let has_instance_selector = !minecraft.is_empty()
+            || !expected_loader.is_empty()
+            || !expected_loader_version.is_empty();
+        // Profile-local version metadata belongs to this instance. Shared app metadata does
+        // not: without game/loader information from the selected instance, never guess.
+        if best_rank > 0 && !has_instance_selector {
+            None
+        } else if candidates.len() == 1 {
             candidates.pop()
         } else {
             let loader_candidates: Vec<_> = candidates
@@ -563,7 +573,7 @@ fn detect_instance_version(
                 .map(|(index, _)| index)
                 .collect();
             if loader_candidates.len() == 1 {
-                candidates.swap_remove(loader_candidates[0]).into()
+                Some(candidates.swap_remove(loader_candidates[0]))
             } else {
                 None
             }
@@ -593,6 +603,53 @@ fn detect_instance_version(
         });
     }
     result
+}
+
+/// Infers the loader family from the metadata files inside installed mod JARs. This is
+/// only used to narrow shared version-profile candidates; it never invents a loader version.
+fn detect_loader_from_mods(mods: &Path) -> String {
+    let Ok(entries) = fs::read_dir(mods) else {
+        return String::new();
+    };
+    let mut counts = BTreeMap::<String, usize>::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("jar")) {
+            continue;
+        }
+        let Ok(file) = fs::File::open(path) else {
+            continue;
+        };
+        let Ok(archive) = zip::ZipArchive::new(file) else {
+            continue;
+        };
+        let loader = if archive
+            .file_names()
+            .any(|name| name == "META-INF/neoforge.mods.toml")
+        {
+            "neoforge"
+        } else if archive
+            .file_names()
+            .any(|name| name == "META-INF/mods.toml")
+        {
+            "forge"
+        } else if archive.file_names().any(|name| name == "fabric.mod.json") {
+            "fabric"
+        } else if archive.file_names().any(|name| name == "quilt.mod.json") {
+            "quilt"
+        } else {
+            continue;
+        };
+        *counts.entry(loader.to_owned()).or_default() += 1;
+    }
+    let Some((loader, count)) = counts.iter().max_by_key(|(_, count)| *count) else {
+        return String::new();
+    };
+    // If metadata in the directory disagrees, do not guess which loader is actually used.
+    if counts.values().filter(|other| **other == *count).count() != 1 {
+        return String::new();
+    }
+    loader.clone()
 }
 
 /// Normalizes the loader names that appear in instance metadata.
