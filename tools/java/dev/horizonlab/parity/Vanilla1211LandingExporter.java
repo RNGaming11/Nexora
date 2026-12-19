@@ -14,6 +14,7 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.HayBlock;
 import net.minecraft.world.level.block.HoneyBlock;
@@ -26,6 +27,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 public final class Vanilla1211LandingExporter {
     private static final Set<String> FALL_FAMILIES = Set.of(
         "Block",
+        "BedBlock",
         "HayBlock",
         "HoneyBlock",
         "SlimeBlock",
