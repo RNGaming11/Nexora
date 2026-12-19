@@ -252,6 +252,41 @@ pub fn load(work: &Path) -> Result<Imported, String> {
     })
 }
 
+/// The original installed Java profile behind a Rust-converted pack. Returned only when
+/// the exact local loader profile JSON is still present; no game files are fetched.
+pub fn java_fallback(work: &Path) -> Result<horizon_port_pack::import::InstalledGame, String> {
+    let pack: Pack = pipeline::read_json(&work.join("pack.json"))?;
+    let source = pack.installed.ok_or_else(|| {
+        "This import came from an archive, not an installed Java instance. Import the original Modrinth instance folder to enable Java fallback.".to_string()
+    })?;
+    if !source.game_dir.is_dir() {
+        return Err(format!(
+            "The original Modrinth instance folder is missing: {}",
+            source.game_dir.display()
+        ));
+    }
+    if source.version_id.is_empty()
+        || !source
+            .version_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'+'))
+    {
+        return Err("The imported instance has an invalid local version profile id.".into());
+    }
+    let version = source
+        .minecraft_dir
+        .join("versions")
+        .join(&source.version_id)
+        .join(format!("{}.json", source.version_id));
+    if !version.is_file() {
+        return Err(format!(
+            "The original Java loader profile is missing: {}. Open this instance once in Modrinth App so it can finish installing its local files.",
+            version.display()
+        ));
+    }
+    Ok(source)
+}
+
 /// Every imported pack, by name.
 pub fn list() -> Vec<Imported> {
     list_in(&ports_dir())
