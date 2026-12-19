@@ -250,7 +250,7 @@ impl Launcher {
         }
         if self.packs.is_empty() {
             return page.child(text(theme::CAPTION).text_color(t.muted).child(tr(
-                "No Rust profile yet. Choose a modpack, browse to an instance folder, or convert an installed Modrinth App profile above.",
+                "No Rust profile yet. Choose a modpack file or browse to an installed Modrinth / Java profile folder.",
             )));
         }
         if self.packs.len() > 1 {
