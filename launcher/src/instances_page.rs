@@ -446,9 +446,7 @@ impl Launcher {
                         text(theme::CAPTION)
                             .text_color(t.muted)
                             .child(
-                                                                "Create a separate native Rust profile from a .mrpack, \
-                                 CurseForge pack or installed Java instance. Supported content \
-                                 is converted; Java code mods need native Rust ports.",
+                                                                "Nexora automatically finds Modrinth App profiles on the next screen. You can also browse to a profile folder. The original Java instance stays untouched; only supported content and assets are converted, and Java code mods need native Rust ports.",
                             ),
                     ),
             );
