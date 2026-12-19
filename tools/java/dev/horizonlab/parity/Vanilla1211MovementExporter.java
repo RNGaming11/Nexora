@@ -57,7 +57,8 @@ public final class Vanilla1211MovementExporter {
             for (int index = 0; index < movementFields.length; index++) {
                 data.putFloat(FIELDS[index], movementFields[index].getFloat(block));
             }
-            // BedBlock.updateEntityAfterFallOn reverses vertical velocity at 0.66.\n            data.putFloat("bounceRestitution", block instanceof BedBlock ? 0.66F : 0.0F);
+            // BedBlock.updateEntityAfterFallOn reverses vertical velocity at 0.66.
+            data.putFloat("bounceRestitution", block instanceof BedBlock ? 0.66F : 0.0F);
             data.putFloat("fallDistanceReduction", 0.0F);
             data.putBoolean("fenceGate", block instanceof FenceGateBlock);
             definitions.put(BuiltInRegistries.BLOCK.getKey(block).toString(), data);
