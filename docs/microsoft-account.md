@@ -97,7 +97,7 @@ refuses to download missing Minecraft or loader files. Open the instance once in
 let installation finish, then import it into Nexora. If several shared Modrinth version profiles
 match, choose the exact version ID shown by Modrinth rather than relying on an automatic guess.
 
-## Downloading the game for an owner
+## Legacy: downloading the game for an owner
 
 Decided 2026-10-27. This is the only exception to "Nexora never downloads the game", and it
 applies only on the player's machine, for an account the owner gate just asked about. The
@@ -141,7 +141,7 @@ one is selected. "Sign out" deletes the account's secrets from the keychain.
 - Tokens never appear in logs, errors, `horizon-launcher` CLI output, MCP results or crash reports.
   Requests are logged by endpoint name only.
 
-## Handing the session to the game
+## Legacy: handing an authenticated session to the game
 
 Vanilla's launcher passes `--accessToken <token>` on the command line, where every user of the
 machine can read it in the process list. Nexora keeps it out of argv:
