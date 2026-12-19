@@ -3488,7 +3488,7 @@ impl Launcher {
             Some(
                 div()
                     .child(tr(
-                        "Uses your installed Minecraft client files and an offline player name, without creating an authenticated session. Online-mode servers and Mojang client downloads still require Microsoft sign-in.",
+                        "Allows local single-player without an owning Microsoft account, using your installed Minecraft client files. It does not create an authenticated session when no account is available; online-mode servers and Mojang client downloads still require sign-in.",
                     ))
                     .into_any_element(),
             ),
