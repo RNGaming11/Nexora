@@ -1,6 +1,6 @@
 //! Shared rounded card surfaces for the launcher, with soft borders and a single source of truth
 //! for the appearance's card fill and opacity. The legacy cut-corner helper remains for older art.
-use crate::theme::night::{self, Night};
+use crate::theme::night::Night;
 use gpui::{canvas, div, point, prelude::*, px, rgba, Bounds, Div, Pixels, Rgba};
 
 /// `c` at opacity `a`.
