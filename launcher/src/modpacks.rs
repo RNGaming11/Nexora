@@ -114,11 +114,15 @@ pub struct Imported {
 }
 
 impl Imported {
+    /// Every imported profile can start the Rust game, even if none of its Java mods have
+    /// a native port. Java mod JARs are retained separately and are not passed to the game.
     pub fn can_play(&self) -> bool {
-        !self.mods.is_empty() || self.resourcepacks > 0
+        true
     }
+    /// Only content that the Rust pipeline can actually convert, plus indexed resource packs.
+    /// Java code JARs are not Rust-portable merely because they are present in the profile.
     pub fn can_port(&self) -> bool {
-        self.portable > 0 || self.indexed_resources > 0 || self.java_mod_files > 0
+        self.portable > 0 || self.indexed_resources > 0
     }
     pub fn title(&self) -> &str {
         if self.pack.name.is_empty() {
@@ -458,11 +462,10 @@ pub fn apply_profile(cmd: &mut Command, work: &Path) -> Result<(), String> {
     if horizon_pack::is_pack(work) {
         return horizon_pack::apply(cmd, work);
     }
-    // Only mods that load together: the game would refuse the later of two sharing a namespace.
+    // Only Rust-native mods are passed to the Rust game. A Java-only/NeoForge profile is
+    // still a valid Rust profile and launches the base game; its Java JARs are never executed.
+    // The JVM loader and Java-to-Rust game API bridge are separate, not-yet-implemented work.
     let (mods, _) = pipeline::loadable(&carried(work));
-    if mods.is_empty() && resourcepacks::available(work).is_empty() {
-        return Err("No content mods or resource packs are available: port the pack first.".into());
-    }
     prepare_resourcepacks(work);
     let home = profile_home(work);
     fs::create_dir_all(&home).map_err(|e| format!("{}: {e}", home.display()))?;
@@ -564,8 +567,11 @@ mod tests {
             std::env::temp_dir().join(format!("horizon-launcher-pack-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let work = root.join("ports/small");
+        let mut empty_cmd = Command::new("true");
+        apply_profile(&mut empty_cmd, &work).unwrap();
+        assert_eq!(empty_cmd.get_args().count(), 0);
+
         let mut cmd = Command::new("true");
-        assert!(apply_profile(&mut cmd, &work).is_err());
         for (id, namespaces) in [("a", ""), ("b", ""), ("d", "\"a\"")] {
             let carry = work.join("mods").join(id).join("carry");
             fs::create_dir_all(&carry).unwrap();
@@ -598,6 +604,53 @@ mod tests {
         assert!(profile_home(&work).is_dir());
         fs::remove_dir_all(&root).unwrap();
     }
+    #[test]
+    fn java_only_neoforge_profile_launches_rust_without_loading_java_jars() {
+        let root = std::env::temp_dir().join(format!(
+            "horizon-launcher-java-only-{}",
+            std::process::id()
+        ));
+        let work = root.join("ports/neoforge-pack");
+        fs::create_dir_all(work.join("jars")).unwrap();
+        let jar = work.join("jars/example.jar");
+        fs::write(&jar, b"example java mod").unwrap();
+
+        let pack = Pack {
+            name: "NeoForge test".into(),
+            minecraft: "1.21.1".into(),
+            loader: "neoforge".into(),
+            loader_version: "21.1.259".into(),
+            files: vec![horizon_port_pack::import::PackFile {
+                path: "mods/example.jar".into(),
+                client: "required".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        pipeline::write_json(&work.join("pack.json"), &pack).unwrap();
+        pipeline::write_json(
+            &work.join("inventory.json"),
+            &[horizon_port_pack::inventory::Record {
+                key: "example".into(),
+                path: "mods/example.jar".into(),
+                jar: Some(jar),
+                ..Default::default()
+            }],
+        )
+        .unwrap();
+
+        let imported = load(&work).unwrap();
+        assert!(imported.can_play());
+        assert!(!imported.can_port());
+        assert_eq!(imported.java_mod_files, 1);
+        assert_eq!(imported.retained_java_mods, 1);
+
+        let mut cmd = Command::new("true");
+        apply_profile(&mut cmd, &work).unwrap();
+        assert_eq!(cmd.get_args().count(), 0);
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn resource_only_profile_can_play_without_enabling_or_overwriting_packs() {
         let root = std::env::temp_dir().join(format!(
