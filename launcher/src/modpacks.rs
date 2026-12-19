@@ -45,9 +45,12 @@ pub fn modrinth_profiles() -> Vec<(String, PathBuf)> {
             if !path.is_dir() || !is_game_profile(&path) {
                 continue;
             }
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
+            let name = fs::read_to_string(path.join("profile.json"))
+                .ok()
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                .and_then(|value| value["name"].as_str().map(str::to_owned))
+                .filter(|name| !name.trim().is_empty())
+                .or_else(|| path.file_name().map(|n| n.to_string_lossy().into_owned()))
                 .unwrap_or_else(|| "Modrinth profile".into());
             if !profiles.iter().any(|(_, existing)| existing == &path) {
                 profiles.push((name, path));
