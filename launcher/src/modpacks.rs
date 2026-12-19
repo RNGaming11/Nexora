@@ -24,6 +24,50 @@ pub fn ports_dir() -> PathBuf {
     backend::game_home().join("ports")
 }
 
+/// The installed Modrinth App profiles in its default data directory (plus its legacy one).
+/// Modrinth's newer builds keep profile metadata in their own database, so this deliberately
+/// reads only the profile folders and never opens or changes that database.
+pub fn modrinth_profiles() -> Vec<(String, PathBuf)> {
+    let Some(data) = dirs::data_dir() else {
+        return Vec::new();
+    };
+    let roots = [
+        data.join("ModrinthApp").join("profiles"),
+        data.join("com.modrinth.theseus").join("profiles"),
+    ];
+    let mut profiles = Vec::new();
+    for root in roots {
+        let Ok(entries) = fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() || !is_game_profile(&path) {
+                continue;
+            }
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "Modrinth profile".into());
+            if !profiles.iter().any(|(_, existing)| existing == &path) {
+                profiles.push((name, path));
+            }
+        }
+    }
+    profiles.sort_by_key(|(name, _)| name.to_ascii_lowercase());
+    profiles
+}
+
+/// A Modrinth profile may put the actual game folder in .minecraft, minecraft, or its root.
+fn is_game_profile(profile: &Path) -> bool {
+    [".minecraft", "minecraft", "."].iter().any(|part| {
+        let game = profile.join(part);
+        ["mods", "resourcepacks"].iter().any(|folder| game.join(folder).is_dir())
+            || game.join("options.txt").is_file()
+            || game.join("saves").is_dir()
+    })
+}
+
 /// A pack's folder name: its name in lowercase words joined by dashes.
 pub fn slug(name: &str) -> String {
     let words: Vec<String> = name
