@@ -1930,7 +1930,10 @@ pub fn preparer(
                         let not_found = sources::not_found(&version, &checked, minecraft);
                         if !from.may_download_game_files() {
                             return Err(format!(
-                                "{not_found}\n\nThis path will not download Minecraft's client JAR. Launch Minecraft {version} once in the official Minecraft Launcher to install it locally, then retry. Nexora may still fetch official preparation dependencies such as the server-side data JAR or a matching Java runtime."
+                                "{not_found}\n\nThis path will not download Minecraft's client JAR. \
+Launch Minecraft {version} once in the official Minecraft Launcher to install it locally, \
+then retry. Nexora may still fetch official preparation dependencies such as the server-side \
+data JAR or a matching Java runtime."
                             ));
                         }
                         download_for_owner(&pins, &own, &fetch, log).map_err(|e| not_found + &e)?;
