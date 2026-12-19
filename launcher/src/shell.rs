@@ -1,7 +1,7 @@
 //! The launcher's frame in the night look (docs/design-system.md, "Night"): the sidebar's plate
 //! and rows, and the top bar's tabs, icon buttons and account chip. The sky shows between them;
 //! only the sidebar and the selected or hovered parts are plates.
-use crate::plate::{alpha, cut};
+use crate::plate::alpha;
 use crate::theme::{self, night, Step, Theme};
 use crate::{hover_fade, keyboard, track_hover};
 use gpui::{div, prelude::*, px, rgb, Div, FontWeight, Hsla, SharedString, Stateful};
