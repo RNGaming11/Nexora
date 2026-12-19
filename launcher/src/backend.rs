@@ -1522,7 +1522,7 @@ fn python_3_10() -> Option<(&'static str, bool)> {
     } else {
         &["python3", "python"]
     };
-    for program in *candidates {
+    for program in candidates.iter().copied() {
         let py_launcher = program == "py";
         let mut command = crate::process::command(program);
         if py_launcher {
