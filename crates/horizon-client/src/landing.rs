@@ -26,8 +26,11 @@ use horizon_world::{
 use std::{collections::BTreeMap, fs, path::Path};
 
 pub fn load(root: &Path, properties: &MovementProperties<'_>) -> Result<BlockLandingRegistry> {
-    let raw: BTreeMap<String, serde_json::Value> =
-        serde_json::from_slice(&fs::read(root.join("landing-definitions.json"))?)?;
+    let path = root.join("landing-definitions.json");
+    let bytes = fs::read(&path)
+        .map_err(|error| std::io::Error::new(error.kind(), format!("{}: {error}", path.display())))?;
+    let raw: BTreeMap<String, serde_json::Value> = serde_json::from_slice(&bytes)
+        .map_err(|error| std::io::Error::other(format!("{}: {error}", path.display())))?;
     let mut definitions = BTreeMap::new();
     for (name, d) in raw {
         let float = |key: &str| -> Result<f32> {
