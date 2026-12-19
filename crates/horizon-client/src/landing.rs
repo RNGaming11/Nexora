@@ -37,7 +37,7 @@ pub fn load(root: &Path, properties: &MovementProperties<'_>) -> Result<BlockLan
             )?))
         };
         let fall = match d["fall"].as_str().ok_or("missing landing family")? {
-            "Block" => FallDefinition::Default,
+            "Block" => FallDefinition::Default,\n            "BedBlock" => FallDefinition::Bed,
             "HayBlock" => FallDefinition::Hay,
             "HoneyBlock" => FallDefinition::Honey {
                 volume: float("volume")?,
