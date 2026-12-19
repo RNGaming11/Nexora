@@ -257,7 +257,11 @@ pub fn load(work: &Path) -> Result<Imported, String> {
 pub fn java_fallback(work: &Path) -> Result<horizon_port_pack::import::InstalledGame, String> {
     let pack: Pack = pipeline::read_json(&work.join("pack.json"))?;
     let source = pack.installed.ok_or_else(|| {
-        "This import came from an archive, not an installed Java instance. Import the original Modrinth instance folder to enable Java fallback.".to_string()
+        if pack.format == "instance" {
+            "Nexora could not safely identify this instance's exact local Minecraft/loader profile. Newer Modrinth App versions store that selection in app.db; the Java fallback is disabled rather than starting the wrong profile.".to_string()
+        } else {
+            "This import came from an archive, not an installed Java instance. Import the original Modrinth instance folder to enable Java fallback.".to_string()
+        }
     })?;
     if !source.game_dir.is_dir() {
         return Err(format!(
