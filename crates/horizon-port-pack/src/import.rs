@@ -320,7 +320,13 @@ fn instance(dir: &Path) -> Result<Pack, String> {
         }
     }
     let game = game_dir(dir)?;
-    let detected = detect_instance_version(dir, &game);
+    let detected = detect_instance_version(
+        dir,
+        &game,
+        &pack.minecraft,
+        &pack.loader,
+        &pack.loader_version,
+    );
     if pack.minecraft.is_empty() {
         pack.minecraft = detected.minecraft.clone();
     }
@@ -371,10 +377,17 @@ struct DetectedVersion {
     installed: Option<InstalledGame>,
 }
 
-/// Reads the selected Minecraft and loader from local instance metadata. Modrinth App stores
-/// shared game files under its app-level `meta/` directory on newer versions, so check that
-/// location after the instance's own `versions/` directory.
-fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
+/// Reads the selected Minecraft and loader from the source instance metadata and its local
+/// version files. Modrinth App keeps shared version profiles under app-level `meta/versions`;
+/// because those are shared across instances, the importer only chooses one when the instance's
+/// own metadata narrows it to a unique profile. It never picks an arbitrary shared version.
+fn detect_instance_version(
+    profile: &Path,
+    game: &Path,
+    known_minecraft: &str,
+    known_loader: &str,
+    known_loader_version: &str,
+) -> DetectedVersion {
     let mut metadata = Vec::new();
     for file in ["profile.json", "instance.json"] {
         for path in [profile.join(file), game.join(file)] {
@@ -385,18 +398,41 @@ fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
             }
         }
     }
-    let mut minecraft = String::new();
+
+    let mut minecraft = known_minecraft.to_owned();
+    let mut expected_loader = known_loader.to_ascii_lowercase();
+    let mut expected_loader_version = known_loader_version.to_owned();
     for value in &metadata {
-        for key in ["game_version", "gameVersion", "minecraft_version", "minecraftVersion"] {
-            if let Some(version) = value.get(key).and_then(Value::as_str) {
-                if !version.is_empty() {
-                    minecraft = version.to_owned();
-                    break;
+        if minecraft.is_empty() {
+            for key in ["game_version", "gameVersion", "minecraft_version", "minecraftVersion"] {
+                if let Some(version) = value.get(key).and_then(Value::as_str) {
+                    if !version.is_empty() {
+                        minecraft = version.to_owned();
+                        break;
+                    }
                 }
             }
         }
-        if !minecraft.is_empty() {
-            break;
+        if expected_loader.is_empty() {
+            for key in ["loader", "mod_loader", "modLoader", "loader_type", "loaderType"] {
+                if let Some(loader) = value.get(key).and_then(Value::as_str) {
+                    let loader = normalize_loader(loader);
+                    if !loader.is_empty() {
+                        expected_loader = loader;
+                        break;
+                    }
+                }
+            }
+        }
+        if expected_loader_version.is_empty() {
+            for key in ["loader_version", "loaderVersion", "mod_loader_version"] {
+                if let Some(version) = value.get(key).and_then(Value::as_str) {
+                    if !version.is_empty() {
+                        expected_loader_version = version.to_owned();
+                        break;
+                    }
+                }
+            }
         }
     }
 
@@ -410,6 +446,7 @@ fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
         }
     }
 
+    // (root rank, Minecraft, loader kind, loader version, version profile id, root).
     let mut candidates = Vec::new();
     for (root_rank, root) in roots.iter().enumerate() {
         let Ok(entries) = fs::read_dir(root.join("versions")) else {
@@ -459,7 +496,10 @@ fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
                     ("org.quiltmc:quilt-loader:", "quilt"),
                 ] {
                     if let Some(found) = name.strip_prefix(coordinate) {
-                        loader = (kind.to_owned(), found.split(':').next().unwrap_or("").to_owned());
+                        loader = (
+                            kind.to_owned(),
+                            found.split(':').next().unwrap_or("").to_owned(),
+                        );
                         break;
                     }
                 }
@@ -486,9 +526,16 @@ fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
                 };
                 loader.0 = kind.to_owned();
             }
+            if !expected_loader.is_empty() && loader.0 != expected_loader {
+                continue;
+            }
+            if !expected_loader_version.is_empty()
+                && loader.1 != expected_loader_version
+            {
+                continue;
+            }
             candidates.push((
                 root_rank,
-                !loader.0.is_empty(),
                 version,
                 loader.0,
                 loader.1,
@@ -498,23 +545,47 @@ fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
         }
     }
 
-    // Prefer a version installed in this profile, then a loader profile over vanilla. When
-    // only shared metadata exists, prefer a known loader profile but do not guess a game version
-    // if the profile itself didn't identify one.
-    candidates.sort_by(|a, b| {
-        (a.0, !a.1).cmp(&(b.0, !b.1))
-    });
-    let selected = candidates.into_iter().next();
+    // A profile-local version folder is authoritative. With Modrinth's shared meta folder,
+    // a known game/loader/version must identify exactly one candidate. If the instance metadata
+    // does not do that, leave Java fallback disabled rather than launching a different profile.
+    let selected = if candidates.is_empty() {
+        None
+    } else {
+        let best_rank = candidates.iter().map(|candidate| candidate.0).min().unwrap();
+        candidates.retain(|candidate| candidate.0 == best_rank);
+        if candidates.len() == 1 {
+            candidates.pop()
+        } else {
+            let loader_candidates: Vec<_> = candidates
+                .iter()
+                .enumerate()
+                .filter(|(_, candidate)| !candidate.2.is_empty())
+                .map(|(index, _)| index)
+                .collect();
+            if loader_candidates.len() == 1 {
+                candidates.swap_remove(loader_candidates[0]).into()
+            } else {
+                None
+            }
+        }
+    };
+
     let mut result = DetectedVersion {
         minecraft,
+        loader: expected_loader,
+        loader_version: expected_loader_version,
         ..DetectedVersion::default()
     };
-    if let Some((_, _, version, loader, loader_version, version_id, root)) = selected {
+    if let Some((_, version, loader, loader_version, version_id, root)) = selected {
         if result.minecraft.is_empty() {
             result.minecraft = version;
         }
-        result.loader = loader;
-        result.loader_version = loader_version;
+        if result.loader.is_empty() {
+            result.loader = loader;
+        }
+        if result.loader_version.is_empty() {
+            result.loader_version = loader_version;
+        }
         result.installed = Some(InstalledGame {
             game_dir: game.to_path_buf(),
             minecraft_dir: root,
@@ -522,6 +593,24 @@ fn detect_instance_version(profile: &Path, game: &Path) -> DetectedVersion {
         });
     }
     result
+}
+
+/// Normalizes the loader names that appear in instance metadata.
+fn normalize_loader(loader: &str) -> String {
+    let lower = loader.to_ascii_lowercase();
+    if lower.contains("neoforge") {
+        "neoforge".into()
+    } else if lower.contains("forge") {
+        "forge".into()
+    } else if lower.contains("fabric") {
+        "fabric".into()
+    } else if lower.contains("quilt") {
+        "quilt".into()
+    } else if lower == "vanilla" {
+        "vanilla".into()
+    } else {
+        String::new()
+    }
 }
 
 /// Resolve the game root for both mod and resource-pack instance imports.
@@ -615,6 +704,48 @@ mod tests {
             ("1.21.1", "neoforge", "21.1.259")
         );
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn shared_version_profiles_are_not_guessed_when_ambiguous() {
+        let dir = std::env::temp_dir().join(format!(
+            "horizon-modrinth-ambiguous-{}",
+            std::process::id()
+        ));
+        let meta = dir.join("meta");
+        for (id, library) in [
+            ("1.21.1-neoforge-21.1.200", "21.1.200"),
+            ("1.21.1-neoforge-21.1.259", "21.1.259"),
+        ] {
+            let version = meta.join("versions").join(id);
+            fs::create_dir_all(&version).unwrap();
+            fs::write(
+                version.join(format!("{id}.json")),
+                format!(
+                    r#"{{"id":"{id}","inheritsFrom":"1.21.1","libraries":[{{"name":"net.neoforged:neoforge:{library}"}}]}}"#
+                ),
+            )
+            .unwrap();
+        }
+        let profile = dir.join("profiles").join("local-profile");
+        let game = profile.join(".minecraft");
+        fs::create_dir_all(game.join("mods")).unwrap();
+        let ambiguous = detect_instance_version(&profile, &game, "", "", "");
+        assert!(ambiguous.installed.is_none());
+
+        // The metadata from the selected instance makes the matching shared version unique.
+        let selected = detect_instance_version(
+            &profile,
+            &game,
+            "1.21.1",
+            "neoforge",
+            "21.1.259",
+        );
+        assert_eq!(
+            selected.installed.as_ref().map(|install| install.version_id.as_str()),
+            Some("1.21.1-neoforge-21.1.259")
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
