@@ -337,6 +337,8 @@ def build(
         health_ids = json.loads(health_ids_path.read_text(encoding="utf-8"))
         damage_catalog = json.loads(damage_catalog_path.read_text(encoding="utf-8"))
         damage_tags = json.loads(damage_tags_path.read_text(encoding="utf-8"))
+        if not isinstance(damage_catalog, dict):
+            raise ValueError("1.21.1 damage catalog must be a JSON object")
         if (
             not isinstance(health_ids, dict)
             or type(health_ids.get("health")) is not int
