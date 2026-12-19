@@ -7,8 +7,16 @@ Two kinds of mod run in Horizon:
 | **Content mod** | `.hmod` | Data and assets: blocks, items, recipes, loot, tags, models, textures, structures. No code. | Read when the game starts |
 | **Native mod** | `.hnmod` | A [horizon-mixins](https://github.com/horizon-rust/horizon-mixins) bundle: Rust that changes the game's own source before it is compiled. | In a game the launcher builds for the player ([native-mods.md](native-mods.md)) |
 
-Fabric and NeoForge jars do **not** run as they are: their code calls and patches Minecraft's Java classes, and
-Horizon has none. What carries over is the data and assets inside a jar ([modpacks.md](modpacks.md)).
+Fabric, Forge, NeoForge and Quilt jars do **not** run as they are: their code calls and patches
+Minecraft's Java classes, and the Rust game does not currently provide that Java runtime. What
+carries over today is the data and assets inside a jar ([modpacks.md](modpacks.md)).
+
+When an installed instance is imported, its original mod JARs are copied into that profile's
+`ports/<profile>/jars/` folder. Modpack archives also fetch and retain available client-side JARs
+with their published checksums. This keeps the original mods with the converted profile instead
+of depending on the source Modrinth/Prism folder. **Preserved does not mean loaded**: Java code,
+Mixins and loader hooks are not executed by the Rust game yet. The intended two-path design and
+implementation stages are in [Java mod compatibility](java-compatibility.md).
 
 Mods are **off by default**. A fresh install has no `horizon-mods` folder and plays exactly like vanilla 26.3.
 
