@@ -316,7 +316,7 @@ impl Launcher {
             .child(pick("create-rust-from-pack", "From a modpack file…", false))
             .child(pick("create-rust-from-instance", "Browse for an instance folder…", true))
             .child(text(theme::CAPTION).w_full().text_color(t.muted).child(tr(
-                "Nexora checks the default Modrinth App profiles automatically. You can also choose a Modrinth, Prism, MultiMC or other installed instance folder, or import a .mrpack / CurseForge .zip. This creates a separate Rust profile inside Nexora; the original profile remains Java and Modrinth will still launch Java. To play the converted profile, select it in Nexora's Instances sidebar and press Play. Modrinth App cannot launch Nexora's native Rust client. Worlds and player settings are copied; original Java mod JARs and config are retained separately, and supported content is ported. Java code does not execute in this build yet. The planned JVM compatibility path and native Rust porting approach are documented separately. The coverage report shows what carries over.",
+                "Nexora scans installed Modrinth App profiles automatically. Convert to Rust creates a separate profile and shows which mod data can be carried into the Rust game. Play Rust uses only the converted content; Play original Java starts the original installed instance with its full Java mod list. Run the instance once in Modrinth App first so its game, loader, libraries, assets and Java runtime are installed locally. Nexora never signs into Microsoft or downloads Minecraft game files. Conversion does not modify the original profile.",
             )));
         let mut page = div()
             .flex()
