@@ -13,6 +13,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -56,7 +57,7 @@ public final class Vanilla1211MovementExporter {
             for (int index = 0; index < movementFields.length; index++) {
                 data.putFloat(FIELDS[index], movementFields[index].getFloat(block));
             }
-            data.putFloat("bounceRestitution", 0.0F);
+            // BedBlock.updateEntityAfterFallOn reverses vertical velocity at 0.66.\n            data.putFloat("bounceRestitution", block instanceof BedBlock ? 0.66F : 0.0F);
             data.putFloat("fallDistanceReduction", 0.0F);
             data.putBoolean("fenceGate", block instanceof FenceGateBlock);
             definitions.put(BuiltInRegistries.BLOCK.getKey(block).toString(), data);
