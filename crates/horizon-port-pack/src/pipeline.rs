@@ -45,7 +45,7 @@ fn preserve_local_mod_jars(
             && !name.is_empty()
             && name != "."
             && name != ".."
-            && !name.contains(':');
+            && !name.contains(['/', '\\', ':', '\0']);
         if !safe_name {
             return Err(format!("{}: unsafe mod jar filename {name:?}", file.path));
         }
