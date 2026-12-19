@@ -528,6 +528,37 @@ mod tests {
     }
 
     #[test]
+    fn java_configuration_is_preserved_outside_the_rust_game_home() {
+        let root = std::env::temp_dir().join(format!(
+            "horizon-launcher-compat-data-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let source = root.join("source");
+        let game = source.join(".minecraft");
+        let work = root.join("ports/profile");
+        fs::create_dir_all(game.join("mods")).unwrap();
+        fs::create_dir_all(game.join("config")).unwrap();
+        fs::create_dir_all(game.join("kubejs/server_scripts")).unwrap();
+        fs::write(game.join("config/example.json"), b"{\"enabled\":true}").unwrap();
+        fs::write(game.join("kubejs/server_scripts/example.js"), b"// preserved").unwrap();
+
+        let log = |_: String| {};
+        copy_profile_data(&source, &work, &log);
+
+        assert_eq!(
+            fs::read(work.join("compatibility-data/config/example.json")).unwrap(),
+            b"{\"enabled\":true}"
+        );
+        assert_eq!(
+            fs::read(work.join("compatibility-data/kubejs/server_scripts/example.js")).unwrap(),
+            b"// preserved"
+        );
+        assert!(!profile_home(&work).join("config").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn a_profile_has_its_own_home_and_mods() {
         let root =
             std::env::temp_dir().join(format!("horizon-launcher-pack-{}", std::process::id()));
