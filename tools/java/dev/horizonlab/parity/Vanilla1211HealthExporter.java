@@ -1,17 +1,21 @@
 package dev.horizonlab.parity;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.TreeMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import net.minecraft.SharedConstants;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.LivingEntity;
@@ -55,39 +59,78 @@ public final class Vanilla1211HealthExporter {
         );
     }
 
-    private static JsonObject damageCatalog() {
+    /*
+     * Damage types are data-driven in 1.21.1, not entries in
+     * BuiltInRegistries. Decode the official server jar's data resources
+     * directly with the same codec vanilla uses when loading the registry.
+     */
+    private static JsonObject damageCatalog(Path serverGameJar) throws Exception {
+        var decoded = new TreeMap<String, DamageType>();
+        try (var archive = new ZipFile(serverGameJar.toFile())) {
+            var entries = archive.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String path = entry.getName();
+                if (entry.isDirectory() || !path.startsWith("data/") || !path.endsWith(".json")) {
+                    continue;
+                }
+                int marker = path.indexOf("/damage_type/");
+                if (marker < 0) {
+                    continue;
+                }
+                String namespace = path.substring("data/".length(), marker);
+                String relative = path.substring(marker + "/damage_type/".length(), path.length() - ".json".length());
+                if (namespace.isEmpty() || relative.isEmpty()
+                    || namespace.contains("/") || relative.startsWith("/") || relative.contains("../")) {
+                    throw new IllegalStateException("Invalid damage type resource path: " + path);
+                }
+                String id = namespace + ":" + relative;
+                String json;
+                try (var input = archive.getInputStream(entry)) {
+                    json = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+                }
+                DamageType type = DamageType.DIRECT_CODEC
+                    .parse(JsonOps.INSTANCE, JsonParser.parseString(json))
+                    .getOrThrow(error -> new IllegalStateException("Invalid damage type " + id + ": " + error));
+                if (decoded.putIfAbsent(id, type) != null) {
+                    throw new IllegalStateException("Duplicate damage type resource: " + id);
+                }
+            }
+        }
+        if (decoded.isEmpty()) {
+            throw new IllegalStateException("The official 1.21.1 server jar contains no damage type resources");
+        }
+
         var root = new JsonObject();
         root.addProperty("data_version", SharedConstants.getCurrentVersion().getDataVersion().getVersion());
-
         var types = new JsonArray();
-        var names = new ArrayList<ResourceLocation>(BuiltInRegistries.DAMAGE_TYPE.keySet());
-        names.sort(Comparator.comparing(ResourceLocation::toString));
-        for (var name : names) {
-            DamageType type = BuiltInRegistries.DAMAGE_TYPE.getValue(name);
-            if (type == null) {
-                throw new IllegalStateException("Missing registered damage type " + name);
-            }
-            var entry = new JsonObject();
-            entry.addProperty("id", name.toString());
-            entry.addProperty("message_id", type.msgId());
-            entry.addProperty("exhaustion", floatBits(type.exhaustion()));
-            entry.addProperty("scaling", type.scaling().getSerializedName());
-            entry.addProperty("effects", type.effects().getSerializedName());
-            entry.addProperty("death_message_type", type.deathMessageType().getSerializedName());
-            types.add(entry);
+        for (var entry : decoded.entrySet()) {
+            DamageType type = entry.getValue();
+            var value = new JsonObject();
+            value.addProperty("id", entry.getKey());
+            value.addProperty("message_id", type.msgId());
+            value.addProperty("exhaustion", floatBits(type.exhaustion()));
+            value.addProperty("scaling", type.scaling().getSerializedName());
+            value.addProperty("effects", type.effects().getSerializedName());
+            value.addProperty("death_message_type", type.deathMessageType().getSerializedName());
+            types.add(value);
         }
         root.add("types", types);
         return root;
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 1) {
-            throw new IllegalArgumentException("Usage: output-directory");
+        if (args.length != 2) {
+            throw new IllegalArgumentException("Usage: output-directory server-game.jar");
         }
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
 
         Path output = Path.of(args[0]);
+        Path serverGameJar = Path.of(args[1]);
+        if (!Files.isRegularFile(serverGameJar)) {
+            throw new IllegalArgumentException("Missing official 1.21.1 server game jar: " + serverGameJar);
+        }
         Files.createDirectories(output);
 
         var ids = new JsonObject();
@@ -97,11 +140,12 @@ public final class Vanilla1211HealthExporter {
             throw new IllegalStateException("Player health and absorption data IDs are aliased");
         }
 
+        JsonObject catalog = damageCatalog(serverGameJar);
         Files.writeString(output.resolve("player-float-ids.json"), ids.toString());
-        Files.writeString(output.resolve("damage-catalog.json"), damageCatalog().toString());
+        Files.writeString(output.resolve("damage-catalog.json"), catalog.toString());
         System.out.printf(
             "HORIZON_HEALTH_RESULT {\"damage_types\":%d,\"health_id\":%d,\"absorption_id\":%d,\"data_version\":%d}%n",
-            BuiltInRegistries.DAMAGE_TYPE.size(),
+            catalog.getAsJsonArray("types").size(),
             ids.get("health").getAsInt(),
             ids.get("absorption").getAsInt(),
             SharedConstants.getCurrentVersion().getDataVersion().getVersion()
