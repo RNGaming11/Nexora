@@ -62,7 +62,9 @@ pub fn modrinth_profiles() -> Vec<(String, PathBuf)> {
 fn is_game_profile(profile: &Path) -> bool {
     [".minecraft", "minecraft", "."].iter().any(|part| {
         let game = profile.join(part);
-        ["mods", "resourcepacks"].iter().any(|folder| game.join(folder).is_dir())
+        ["mods", "resourcepacks", "versions"]
+            .iter()
+            .any(|folder| game.join(folder).is_dir())
             || game.join("options.txt").is_file()
             || game.join("saves").is_dir()
     })
