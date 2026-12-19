@@ -132,26 +132,16 @@ impl Launcher {
     }
 
     fn convert_profile(&mut self, path: PathBuf) {
-        let resources = self
-            .selected()
-            .filter(|tag| backend::is_prepared(tag))
-            .map(|tag| backend::resources(tag));
         // First scan and classify. Porting is a separate action shown after the report is ready.
         self.pack_job(move |log| modpacks::import(&path, log));
     }
 
     fn choose_pack(&mut self, folder: bool, cx: &mut Context<Self>) {
-        // Use the currently prepared Nexora build's tables when available, so content
-        // templates are checked against the exact Rust game this profile will play.
-        let resources = self
-            .selected()
-            .filter(|tag| backend::is_prepared(tag))
-            .map(|tag| backend::resources(tag));
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: !folder,
             directories: folder,
             multiple: false,
-            prompt: Some(tr("Create Rust instance").into()),
+            prompt: Some(tr("Choose profile to scan").into()),
         });
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(mut paths))) = paths.await {
