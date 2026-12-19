@@ -68,7 +68,7 @@ fn preserve_local_mod_jars(
             return Err(format!("{}: source mod jar changed while it was being imported", source.display()));
         }
 
-        let destination = jars.join(name);
+        let destination = jars.join(&name);
         let already_kept = fs::read(&destination)
             .ok()
             .is_some_and(|existing| import::sha1_hex(&existing) == sha1);
