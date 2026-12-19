@@ -4,6 +4,7 @@
 use super::*;
 use gpui::RenderImage;
 use horizon_launcher::instances::{self, Icon, Instance, Kind as InstanceKind};
+use horizon_launcher::modpacks;
 use servers_page::Field;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -758,6 +759,22 @@ impl Launcher {
                     cx.notify();
                 })),
             )
+            .children(instance.java.as_ref().map(|_| {
+                let source = instance.home.clone();
+                button("instance-convert-rust", "Convert to Rust…", Kind::Secondary, &t)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        let resources = this
+                            .selected()
+                            .filter(|tag| backend::is_prepared(tag))
+                            .map(|tag| backend::resources(tag));
+                        this.pack_open = None;
+                        this.show_modpack(None);
+                        this.pack_job(move |log| {
+                            modpacks::import_and_port(&source, resources.as_deref(), log)
+                        });
+                        cx.notify();
+                    }))
+            }))
             .child(self.shortcut_button(&instance, cx))
             .child(
                 button("instance-folder", "Open folder", Kind::Ghost, &t).on_click(
