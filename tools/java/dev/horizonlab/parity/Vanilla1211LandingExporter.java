@@ -33,7 +33,7 @@ public final class Vanilla1211LandingExporter {
         "SlimeBlock",
         "PowderSnowBlock",
         "PointedDripstoneBlock",
-        "FarmBlock",
+        "FarmlandBlock",
         "TurtleEggBlock"
     );
 
