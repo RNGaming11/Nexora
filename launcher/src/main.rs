@@ -85,8 +85,7 @@ enum Page {
 impl Page {
     /// `NEXORA_LAUNCHER_PAGE=mods` (or `modpacks`, `resourcepacks`, `shaders`, `servers`, `versions`, `notes`,
     /// `settings`) opens on that page, for screenshots; Home otherwise (`getting-ready`: Home
-    /// preparing, `home::getting_ready_preview`; `sign-in`: the owner gate's sheet with a
-    /// `new-instance`: Home with the New instance
+    /// preparing, `home::getting_ready_preview`; `new-instance`: Home with the New instance
     /// dialog open on Modded; `edit-instance`: the selected one's Edit dialog; `worlds`, `packs`...: Home on that tab, `HomeTab::from_env`).
     fn from_env() -> Page {
         match std::env::var("NEXORA_LAUNCHER_PAGE").as_deref() {
@@ -340,8 +339,6 @@ impl Launcher {
         })
         .detach();
         let mut settings = Settings::load();
-        settings.dev_offline = true;
-        settings.save();
         i18n::set(settings.language());
         if settings.minecraft_dir.is_none() {
             settings.minecraft_dir = backend::default_minecraft_dir();
@@ -1642,13 +1639,12 @@ enum PlayPress {
     Nothing,
 }
 
-/// Local-only: `offline` is always true in the desktop launcher; no account owner is checked.
-fn play_press(prepared: bool, owner: Option<bool>, offline: bool, busy: bool) -> PlayPress {
-    match (prepared, owner, offline, busy) {
-        (_, _, _, true) => PlayPress::Nothing,
-        (true, _, _, _) => PlayPress::Play,
-        (false, Some(true), _, _) | (false, _, true, _) => PlayPress::PrepareThenPlay,
-        (false, _, _, _) => PlayPress::Nothing,
+/// Play an already prepared version, or prepare it from existing local game files first.
+fn play_press(prepared: bool, busy: bool) -> PlayPress {
+    match (prepared, busy) {
+        (_, true) => PlayPress::Nothing,
+        (true, false) => PlayPress::Play,
+        (false, false) => PlayPress::PrepareThenPlay,
     }
 }
 
@@ -1656,7 +1652,7 @@ fn play_press(prepared: bool, owner: Option<bool>, offline: bool, busy: bool) ->
 /// code, a pack's Play) starts it now: only when Play would play. Never while a preparation runs:
 /// the game would open on half-written files.
 fn starts_now(prepared: bool, preparing: bool, running: bool) -> bool {
-    play_press(prepared, None, false, preparing || running) == PlayPress::Play
+    play_press(prepared, preparing || running) == PlayPress::Play
 }
 
 /// Whether `tag` can start being deleted now: it is installed, no install is writing it, and it
@@ -2371,15 +2367,12 @@ impl Launcher {
             }));
         }
         let prepare = div().child(local_prepare);
-        let owner = false;
         let minecraft = self.settings.minecraft_dir.as_deref().map_or_else(
             || {
                 div()
-                    .child(if owner {
-                        tr("Nexora searches known launcher folders automatically; choose one if your installation is elsewhere.")
-                    } else {
-                        tr("Not found. Choose the folder where your launcher keeps Minecraft.")
-                    })
+                    .child(tr(
+                        "Nexora searches known launcher folders automatically. Choose your Minecraft folder if it is stored elsewhere.",
+                    ))
                     .into_any_element()
             },
             |p| {
@@ -2402,7 +2395,7 @@ impl Launcher {
                 Some(
                     div()
                         .child(trf(
-                            "Minecraft {version} (Java Edition). Play downloads it from Mojang for your account the first time, with the Java it needs.",
+                            "Minecraft {version} (Java Edition). Nexora uses this installed instance's local game files and Java runtime; no account sign-in or game download is used.",
                             &[("version", &java.minecraft)],
                         ))
                         .into_any_element(),
@@ -3998,41 +3991,14 @@ mod tests {
         );
     }
 
-    /// Play prepares for an authenticated owner, or locally when offline single-player is enabled.
+    /// The local launcher prepares locally without checking account ownership.
     #[test]
-    fn play_prepares_for_an_owner_or_an_explicit_offline_session() {
+    fn play_prepares_locally_without_an_account() {
         use super::{play_press, PlayPress};
-        assert_eq!(
-            play_press(true, Some(true), false, false),
-            PlayPress::Play
-        );
-        assert_eq!(play_press(true, None, false, false), PlayPress::Play);
-        assert_eq!(
-            play_press(false, Some(true), false, false),
-            PlayPress::PrepareThenPlay
-        );
-        assert_eq!(
-            play_press(false, Some(false), false, false),
-            PlayPress::Nothing
-        );
-        assert_eq!(play_press(false, None, false, false), PlayPress::Nothing);
-        assert_eq!(
-            play_press(false, Some(false), true, false),
-            PlayPress::PrepareThenPlay
-        );
-        assert_eq!(
-            play_press(false, None, true, false),
-            PlayPress::PrepareThenPlay
-        );
-        assert_eq!(play_press(false, None, true, true), PlayPress::Nothing);
-        assert_eq!(
-            play_press(false, Some(true), false, true),
-            PlayPress::Nothing
-        );
-        assert_eq!(
-            play_press(true, Some(true), false, true),
-            PlayPress::Nothing
-        );
+        assert_eq!(play_press(true, false), PlayPress::Play);
+        assert_eq!(play_press(false, false), PlayPress::PrepareThenPlay);
+        assert_eq!(play_press(true, true), PlayPress::Nothing);
+        assert_eq!(play_press(false, true), PlayPress::Nothing);
     }
 
     /// A server's Join (and every other shortcut) waits like Play: not while the version's
