@@ -1218,10 +1218,11 @@ pub fn launch(
     }
 }
 
-/// The owner gate before the game starts. With the window's hidden developer option
-/// (`backend::Settings::dev_offline`, `offline_without_owner`) no owner is no refusal: the game
-/// starts offline, without a session and without an `owner`. Downloads never come through here:
-/// `backend::download_for_owner` asks [`launch`] itself, so the option never downloads the game.
+/// The owner gate before the game starts. The player's explicit offline single-player setting
+/// (`backend::Settings::dev_offline`, `offline_without_owner`) allows local play when no owning
+/// account is available: the game starts without an authenticated session or owner. Downloads
+/// never come through here: `backend::download_for_owner` asks [`launch`] itself, so this option
+/// never downloads Minecraft's client files.
 pub fn launch_for_game(
     ep: &Endpoints,
     client_id: Option<&str>,
