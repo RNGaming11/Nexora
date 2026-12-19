@@ -33,7 +33,9 @@ pub fn modrinth_profiles() -> Vec<(String, PathBuf)> {
     };
     let roots = [
         data.join("ModrinthApp").join("profiles"),
+        data.join("ModrinthApp").join("profiles").join("profiles"),
         data.join("com.modrinth.theseus").join("profiles"),
+        data.join("com.modrinth.theseus").join("profiles").join("profiles"),
     ];
     let mut profiles = Vec::new();
     for root in roots {
