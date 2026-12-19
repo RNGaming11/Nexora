@@ -187,7 +187,6 @@ impl Launcher {
     ) -> Vec<AnyElement> {
         let t = self.theme;
         let selected = self.selected_instance().map(|i| i.id.clone());
-        let on_packs = self.page == Page::Mods && self.mods.on_modpacks();
         let mut out = Vec::new();
         let mut group = None;
         for i in self.instances.list.clone() {
@@ -217,8 +216,11 @@ impl Launcher {
                     let slug = &i.id["port:".len()..];
                     let summary = self.packs.iter().find(|p| p.slug == slug);
                     (
-                        on_packs && self.pack_open.as_deref() == Some(slug),
-                        summary.map_or_else(|| tr("Modpack").into(), |p| p.summary()),
+                        self.page == Page::Play && selected.as_ref() == Some(&i.id),
+                        summary.map_or_else(
+                            || tr("Rust profile").into(),
+                            |p| format!("Rust profile · {}", p.summary()),
+                        ),
                     )
                 }
                 InstanceKind::Pack => (false, tr("From Horizon's registry").into()),
@@ -240,7 +242,8 @@ impl Launcher {
                                 this.go(Page::Play);
                             }
                             InstanceKind::Port => {
-                                this.show_modpack(Some(clicked.id["port:".len()..].into()))
+                                this.select_instance(&clicked);
+                                this.go(Page::Play);
                             }
                             InstanceKind::Pack => this.show_modpack(None),
                         }
