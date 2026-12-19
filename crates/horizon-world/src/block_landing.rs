@@ -10,6 +10,7 @@ use std::{collections::BTreeMap, fmt, io};
 #[derive(Clone, Debug)]
 pub enum FallDefinition {
     Default,
+    Bed,
     Hay,
     Honey { volume: f32, pitch: f32 },
     Slime,
@@ -26,6 +27,7 @@ pub struct LandingDefinition {
 #[derive(Clone, Copy, Debug)]
 enum Rule {
     Default,
+    Bed,
     Hay,
     Honey { volume: f32, pitch: f32 },
     Slime,
@@ -177,7 +179,7 @@ impl BlockLandingRegistry {
                 .get(&state.name)
                 .ok_or_else(|| invalid("missing landing definition"))?;
             let rule = match &definition.fall {
-                FallDefinition::Default => Rule::Default,
+                FallDefinition::Default => Rule::Default,\n                FallDefinition::Bed => Rule::Bed,
                 FallDefinition::Hay => Rule::Hay,
                 FallDefinition::Honey { volume, pitch } => Rule::Honey {
                     volume: *volume,
@@ -336,7 +338,7 @@ impl BlockLandingRegistry {
     ) -> Result<(), LandingError<W::Error>> {
         let data = self.state(state)?;
         match data.rule {
-            Rule::Default => {}
+            Rule::Default => {}\n            Rule::Bed => {\n                // BedBlock.fallOn halves the damage multiplier. Its 0.66\n                // vertical bounce is exported through movement restitution.\n                cause(world, DamageSourceOwner::Entity, LandingDamage::Fall, distance, 0.5)?;\n                return Ok(());\n            }
             Rule::Hay => {
                 cause(
                     world,
