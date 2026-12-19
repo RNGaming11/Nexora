@@ -40,10 +40,10 @@ impl Launcher {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let lines = tx.clone();
-            let mut progress = 0.02_f32;
-            let mut stage = "Reading source profile".to_string();
-            let mut jars_started = false;
-            let mut reports = 0_usize;
+            let progress = std::cell::Cell::new(0.02_f32);
+            let stage = std::cell::RefCell::new("Reading source profile".to_string());
+            let jars_started = std::cell::Cell::new(false);
+            let reports = std::cell::Cell::new(0_usize);
             let log = move |line: String| {
                 if let Some((done, total)) = line
                     .split_whitespace()
@@ -54,47 +54,48 @@ impl Launcher {
                     })
                     .filter(|(done, total)| *total > 0 && *done <= *total)
                 {
-                    stage = format!("Getting supported mod files ({done}/{total})");
-                    progress = 0.32 + 0.36 * (done as f32 / total as f32);
+                    *stage.borrow_mut() = format!("Getting supported mod files ({done}/{total})");
+                    progress.set(0.32 + 0.36 * (done as f32 / total as f32));
                 } else if line.starts_with("Importing ") {
-                    stage = "Importing source profile".into();
-                    progress = progress.max(0.06);
+                    *stage.borrow_mut() = "Importing source profile".into();
+                    progress.set(progress.get().max(0.06));
                 } else if line.starts_with("Copied player data:") {
-                    stage = "Copying worlds and player settings".into();
-                    progress = progress.max(0.14);
+                    *stage.borrow_mut() = "Copying worlds and player settings".into();
+                    progress.set(progress.get().max(0.14));
                 } else if line.contains("files,") && line.contains("jars read") {
-                    if jars_started {
-                        stage = "Inspecting downloaded mod files".into();
-                        progress = progress.max(0.73);
+                    if jars_started.get() {
+                        *stage.borrow_mut() = "Inspecting downloaded mod files".into();
+                        progress.set(progress.get().max(0.73));
                     } else {
-                        stage = "Analysing modpack contents".into();
-                        progress = progress.max(0.22);
+                        *stage.borrow_mut() = "Analysing modpack contents".into();
+                        progress.set(progress.get().max(0.22));
                     }
                 } else if line.starts_with("jars: ") {
-                    jars_started = true;
-                    stage = "Preparing Rust content".into();
-                    progress = progress.max(0.70);
+                    jars_started.set(true);
+                    *stage.borrow_mut() = "Preparing Rust content".into();
+                    progress.set(progress.get().max(0.70));
                 } else if line.starts_with("oracle facts:") {
-                    stage = "Building Rust content".into();
-                    progress = progress.max(0.80);
-                } else if jars_started
+                    *stage.borrow_mut() = "Building Rust content".into();
+                    progress.set(progress.get().max(0.80));
+                } else if jars_started.get()
                     && (line.contains("recipes upgraded")
                         || line.contains("loot tables upgraded")
                         || line.contains("item definitions added"))
                 {
-                    stage = "Converting supported mod content".into();
-                    progress = (progress + 0.02).min(0.94);
+                    *stage.borrow_mut() = "Converting supported mod content".into();
+                    progress.set((progress.get() + 0.02).min(0.94));
                 } else if line.contains(" files: {") {
-                    reports += 1;
-                    if jars_started || reports > 1 {
-                        stage = "Writing final coverage report".into();
-                        progress = progress.max(0.98);
+                    let report_count = reports.get() + 1;
+                    reports.set(report_count);
+                    if jars_started.get() || report_count > 1 {
+                        *stage.borrow_mut() = "Writing final coverage report".into();
+                        progress.set(progress.get().max(0.98));
                     } else {
-                        stage = "Preparing conversion report".into();
-                        progress = progress.max(0.30);
+                        *stage.borrow_mut() = "Preparing conversion report".into();
+                        progress.set(progress.get().max(0.30));
                     }
                 }
-                let _ = lines.send(Msg::PackProgress(stage.clone(), progress));
+                let _ = lines.send(Msg::PackProgress(stage.borrow().clone(), progress.get()));
                 let _ = lines.send(Msg::PackLine(line));
             };
             let result = job(&log);
