@@ -43,6 +43,38 @@ use std::{
     sync::Arc,
 };
 
+/// Return the members of a version's block tag. A missing tag is empty,
+/// as when vanilla queries a tag not defined by the selected version.
+fn motion_tag_members<T: Clone + Ord>(
+    tags: &BTreeMap<String, Vec<T>>,
+    name: &str,
+) -> BTreeSet<T> {
+    tags.get(name).into_iter().flatten().cloned().collect()
+}
+
+#[cfg(test)]
+mod motion_tag_tests {
+    use super::*;
+
+    #[test]
+    fn missing_versioned_motion_tag_is_empty() {
+        let tags = BTreeMap::<String, Vec<String>>::new();
+        assert!(motion_tag_members(&tags, "minecraft:can_glide_through").is_empty());
+    }
+
+    #[test]
+    fn present_motion_tag_keeps_its_members() {
+        let tags = BTreeMap::from([(
+            "minecraft:climbable".to_owned(),
+            vec!["minecraft:ladder".to_owned(), "minecraft:vine".to_owned()],
+        )]);
+        assert_eq!(
+            motion_tag_members(&tags, "minecraft:climbable"),
+            BTreeSet::from(["minecraft:ladder".to_owned(), "minecraft:vine".to_owned()])
+        );
+    }
+}
+
 pub(crate) mod environment;
 mod fluids;
 pub use fluids::{
@@ -102,26 +134,16 @@ impl MotionResources {
         if !built.missing.is_empty() {
             return Err("unresolved motion block tags".into());
         }
-        let tag = |name: &str| -> Result<BTreeSet<String>> {
-            Ok(built
-                .tags
-                .get(name)
-                .ok_or_else(|| format!("missing motion tag {name}"))?
-                .iter()
-                .cloned()
-                .collect())
-        };
+        // Vanilla tag lookups are empty when a tag is not defined by the
+        // selected version's data pack. 1.21.1 predates several newer motion
+        // tags, so absence must not prevent the client from starting.
+        // Entries inside tags that do exist are still validated above.
+        let tag = |name: &str| motion_tag_members(&built.tags, name);
         let climbing = ClimbingRegistry::new(
             assets.registry,
-            &tag("minecraft:trapdoors")?,
-            &tag("minecraft:climbable")?,
-            // CAN_GLIDE_THROUGH is not present in every supported data version
-            // (including vanilla 1.21.1). Vanilla treats an absent tag as empty.
-            &built
-                .tags
-                .get("minecraft:can_glide_through")
-                .map(|members| members.iter().cloned().collect())
-                .unwrap_or_default(),
+            &tag("minecraft:trapdoors"),
+            &tag("minecraft:climbable"),
+            &tag("minecraft:can_glide_through"),
         )?;
         Ok(Self {
             landing: crate::landing::load(root, &properties)?,
@@ -129,17 +151,17 @@ impl MotionResources {
             fluids: FluidResources::new(assets, facts)?,
             attributes,
             blocks: properties.bind(&MovementTags {
-                fences: tag("minecraft:fences")?,
-                walls: tag("minecraft:walls")?,
-                suppresses_bounce: tag("minecraft:suppresses_bounce")?,
+                fences: tag("minecraft:fences"),
+                walls: tag("minecraft:walls"),
+                suppresses_bounce: tag("minecraft:suppresses_bounce"),
             })?,
-            climbable: tag("minecraft:climbable")?,
-            soul_speed_blocks: tag("minecraft:soul_speed_blocks")?,
+            climbable: tag("minecraft:climbable"),
+            soul_speed_blocks: tag("minecraft:soul_speed_blocks"),
             climbing,
-            fall_reset: tag("minecraft:fall_damage_resetting")?,
-            inside_step_sound: tag("minecraft:inside_step_sound_blocks")?,
-            combination_step_sound: tag("minecraft:combination_step_sound_blocks")?,
-            crystal_sound: tag("minecraft:crystal_sound_blocks")?,
+            fall_reset: tag("minecraft:fall_damage_resetting"),
+            inside_step_sound: tag("minecraft:inside_step_sound_blocks"),
+            combination_step_sound: tag("minecraft:combination_step_sound_blocks"),
+            crystal_sound: tag("minecraft:crystal_sound_blocks"),
         })
     }
 }
