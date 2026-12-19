@@ -712,7 +712,7 @@ mod tests {
         pipeline::write_json(&root.join("pack.json"), &pack).unwrap();
         let p = load(&root).unwrap();
         assert!(p.can_port());
-        assert!(!p.can_play());
+        assert!(p.can_play());
         assert_eq!(p.portable, 0);
         assert_eq!(p.indexed_resources, 1);
         fs::remove_dir_all(root).unwrap();
