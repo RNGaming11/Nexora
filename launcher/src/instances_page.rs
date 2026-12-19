@@ -767,6 +767,7 @@ impl Launcher {
                             .map(|tag| backend::resources(tag));
                         this.pack_open = None;
                         this.show_modpack(None);
+                        let source = source.clone();
                         this.pack_job(move |log| {
                             modpacks::import_and_port(&source, resources.as_deref(), log)
                         });
