@@ -186,6 +186,7 @@ def build(
     attributes: Path | None = None,
     movement_properties: Path | None = None,
     landing_definitions: Path | None = None,
+    health_resources: Path | None = None,
 ) -> dict:
     client_jar = client_jar.resolve()
     server_game_jar = server_game_jar.resolve()
@@ -326,6 +327,51 @@ def build(
             raise ValueError("1.21.1 landing definitions do not match the block registry")
         shutil.copyfile(landing_definitions, stage / "landing-definitions.json")
 
+        if health_resources is None or not health_resources.is_dir():
+            raise ValueError("official 1.21.1 health resources are required for runtime resources")
+        health_ids_path = health_resources / "player-float-ids.json"
+        damage_catalog_path = health_resources / "damage-catalog.json"
+        damage_tags_path = health_resources / "damage-tags.json"
+        if not all(path.is_file() for path in (health_ids_path, damage_catalog_path, damage_tags_path)):
+            raise ValueError("1.21.1 health export is incomplete; expected player-float-ids.json, damage-catalog.json and damage-tags.json")
+        health_ids = json.loads(health_ids_path.read_text(encoding="utf-8"))
+        damage_catalog = json.loads(damage_catalog_path.read_text(encoding="utf-8"))
+        damage_tags = json.loads(damage_tags_path.read_text(encoding="utf-8"))
+        if (
+            not isinstance(health_ids, dict)
+            or type(health_ids.get("health")) is not int
+            or type(health_ids.get("absorption")) is not int
+            or not 0 <= health_ids["health"] <= 254
+            or not 0 <= health_ids["absorption"] <= 254
+            or health_ids["health"] == health_ids["absorption"]
+        ):
+            raise ValueError("1.21.1 player synchronized-float IDs are invalid")
+        damage_definitions = damage_catalog.get("types") if isinstance(damage_catalog, dict) else None
+        damage_names = {
+            entry.get("id") for entry in damage_definitions
+            if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+        } if isinstance(damage_definitions, list) else set()
+        if (
+            damage_catalog.get("data_version") != DATA_VERSION
+            or not isinstance(damage_definitions, list)
+            or len(damage_names) != len(damage_definitions)
+            or not {"minecraft:fall", "minecraft:stalagmite", "minecraft:starve"} <= damage_names
+            or not isinstance(damage_tags, dict)
+            or not damage_tags
+            or any(not isinstance(name, str) or not isinstance(raw, str) for name, raw in damage_tags.items())
+        ):
+            raise ValueError("1.21.1 damage catalog or tag resources are incomplete")
+        for name, raw in damage_tags.items():
+            parsed = json.loads(raw)
+            if not isinstance(parsed, dict) or not isinstance(parsed.get("values"), list):
+                raise ValueError(f"1.21.1 damage tag is malformed: {name}")
+        for path, target in (
+            (health_ids_path, "player-float-ids.json"),
+            (damage_catalog_path, "damage-catalog.json"),
+            (damage_tags_path, "damage-tags.json"),
+        ):
+            shutil.copyfile(path, stage / target)
+
         if heightmap_predicates is None:
             raise ValueError("exact 1.21.1 heightmap predicates are required for runtime resources")
         motion = heightmap_predicates.get("motion")
@@ -384,6 +430,10 @@ def build(
             "attribute_entity_supplier_count": len(suppliers),
             "movement_properties_bytes": movement_properties.stat().st_size,
             "landing_definition_count": len(landing),
+            "damage_type_count": len(damage_definitions),
+            "damage_tag_count": len(damage_tags),
+            "player_health_float_id": health_ids["health"],
+            "player_absorption_float_id": health_ids["absorption"],
             "block_tag_count": len(client_tags),
             "item_component_item_count": item_count,
             "biome_parameter_file_count": biome_count,
@@ -415,6 +465,7 @@ def main() -> None:
     parser.add_argument("--attributes", required=True, type=Path)
     parser.add_argument("--movement-properties", required=True, type=Path)
     parser.add_argument("--landing-definitions", required=True, type=Path)
+    parser.add_argument("--health-resources", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     heightmap_predicates = json.loads(args.heightmap_predicates.read_text(encoding="utf-8"))
@@ -432,6 +483,7 @@ def main() -> None:
         args.attributes,
         args.movement_properties,
         args.landing_definitions,
+        args.health_resources,
     )
     print(json.dumps({
         "runtime_resources": str(args.out.resolve()),
@@ -442,6 +494,8 @@ def main() -> None:
         "built_in_registry_entries": result["builtin_registry_entry_count"],
         "block_states": result["block_state_count"],
         "block_tags": result["block_tag_count"],
+        "damage_types": result["damage_type_count"],
+        "damage_tags": result["damage_tag_count"],
         "item_component_items": result["item_component_item_count"],
         "biome_parameter_files": result["biome_parameter_file_count"],
         "resource_files": result["jar_resource_file_count"],
