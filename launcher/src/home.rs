@@ -199,8 +199,8 @@ impl Launcher {
             ));
         match play_press(
             ready,
-            self.owner,
-            self.settings.dev_offline,
+            None,
+            true,
             self.preparing || running,
         ) {
             PlayPress::Nothing => play = disabled(play),
