@@ -88,9 +88,11 @@ process starts.
   missing or inaccessible files are reported.
 - Native content ports are generated separately from the original JARs. The original JAR is never
   replaced by a `.hmod` or `.hnmod`.
-- Worlds, options and server lists remain in the Rust profile's own `home/`. Java-only `config/`,
-  `defaultconfigs/`, `kubejs/`, `scripts/` and `shaderpacks/` folders are copied into
-  `compatibility-data/`; they are not applied to Nexora's active config directories or executed.
+- For an installed-instance folder import, worlds, options and server lists are copied into the
+  Rust profile's own `home/`. Java-only `config/`, `defaultconfigs/`, `kubejs/`, `scripts/`
+  and `shaderpacks/` folders are copied into `compatibility-data/`; they are not applied to
+  Nexora's active config directories or executed. Archive override preservation is a separate
+  import task and must not be assumed from this folder-import behaviour.
 - The player's original profile is read-only from Nexora's point of view. Removing a converted
   profile removes only Nexora's copy.
 
@@ -98,10 +100,10 @@ process starts.
 
 **Implemented foundation:** local source-instance mod JARs are copied into the imported profile's
 `jars/` directory, and the port step fetches available client-side mod JARs with their published
-checksums. Java-only config, scripts and shaderpack folders are copied into `compatibility-data/`,
-separate from the Rust game's active settings. Supported data-tier content is still carried into
-Rust-native content mods. The launcher reports how many original JARs it retained and states that
-Java code is not being executed.
+checksums. For installed-instance folder imports, Java-only config, scripts and shaderpack folders
+are copied into `compatibility-data/`, separate from the Rust game's active settings. Supported
+data-tier content is still carried into Rust-native content mods. The launcher reports how many
+original JARs it retained and states that Java code is not being executed.
 
 **Not implemented:** there is no JVM compatibility worker, no Fabric/Quilt/Forge/NeoForge adapter,
 no Java-facing Minecraft API facade, and no Java-to-Rust gameplay bridge. Therefore Java code mods,
