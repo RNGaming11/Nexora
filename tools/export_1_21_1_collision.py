@@ -42,8 +42,37 @@ def export(named_server_jar: Path, server_libraries: list[Path], output: Path) -
         if not path.is_file() or path.stat().st_size < 16:
             raise ValueError(f"The 1.21.1 collision exporter did not create {name}")
         files[name] = {"bytes": path.stat().st_size}
-    print("Exported exact Minecraft 1.21.1 cached collision and occlusion data")
-    return {"files": files}
+
+    render_path = output / "render-definitions.json"
+    if not render_path.is_file():
+        raise ValueError("The 1.21.1 collision exporter did not create render-definitions.json")
+    render_definitions = json.loads(render_path.read_text(encoding="utf-8"))
+    rules = {"never", "same_block", "bars", "leaves", "liquid", "mangrove_roots"}
+    if not isinstance(render_definitions, dict) or not render_definitions:
+        raise ValueError("The 1.21.1 render definitions are empty or malformed")
+    for name, definition in render_definitions.items():
+        if (
+            not isinstance(name, str)
+            or not isinstance(definition, dict)
+            or definition.get("rule") not in rules
+            or type(definition.get("can_occlude")) is not bool
+            or type(definition.get("bars_tag")) is not bool
+            or type(definition.get("default")) is not int
+            or not isinstance(definition.get("states"), list)
+            or not definition["states"]
+            or any(type(state_id) is not int for state_id in definition["states"])
+            or definition["default"] not in definition["states"]
+        ):
+            raise ValueError(f"Malformed 1.21.1 render definition for {name}")
+    files["render-definitions.json"] = {
+        "bytes": render_path.stat().st_size,
+        "blocks": len(render_definitions),
+    }
+    print(
+        "Exported exact Minecraft 1.21.1 collision, occlusion and "
+        f"face visibility data for {len(render_definitions)} blocks"
+    )
+    return {"files": files, "render_definition_count": len(render_definitions)}
 
 
 def main() -> None:
