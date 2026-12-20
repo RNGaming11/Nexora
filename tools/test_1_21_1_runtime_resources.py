@@ -222,6 +222,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
                 (manifest["minecraft_version"], manifest["data_version"], manifest["protocol_version"]),
                 ("1.21.1", 3955, 767),
             )
+            self.assertEqual(manifest["render_definition_count"], 3)
             for name in (
                 "assets/minecraft/models/block/stone.json",
                 "data/minecraft/tags/block/blocks_motion.json",
@@ -266,7 +267,6 @@ class RuntimeResources1211Tests(unittest.TestCase):
             self.assertEqual(manifest["render_definition_count"], 3)
             self.assertGreater(manifest["collision_table_bytes"], 0)
             self.assertGreater(manifest["occlusion_table_bytes"], 0)
-            self.assertEqual(manifest["render_definition_count"], 3)
             self.assertTrue((output / "render-definitions.json").is_file())
             self.assertEqual(manifest["attribute_definition_count"], 2)
             self.assertEqual(manifest["attribute_entity_supplier_count"], 2)
