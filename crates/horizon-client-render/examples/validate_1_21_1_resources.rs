@@ -1,6 +1,6 @@
 use std::{env, fs, path::PathBuf, process};
 
-use horizon_client_render::assets::Assets;
+use horizon_client_render::{assets::Assets, models};
 use horizon_protocol::registry::Builtin;
 
 fn main() {
@@ -91,7 +91,31 @@ fn validate() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    let face_visibility: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("render-definitions.json"))?)?;
+    let definitions = face_visibility
+        .as_object()
+        .ok_or("1.21.1 face visibility definitions are not an object")?;
+    if definitions.len() != assets.registry.block_count()
+        || manifest["render_definition_count"].as_u64() != Some(definitions.len() as u64)
+    {
+        return Err("1.21.1 face visibility definitions do not match the block registry".into());
+    }
+    for (name, definition) in definitions {
+        let valid_rule = matches!(
+            definition["rule"].as_str(),
+            Some("never" | "same_block" | "bars" | "leaves" | "liquid" | "mangrove_roots")
+        );
+        if !valid_rule
+            || definition["can_occlude"].as_bool().is_none()
+            || definition["bars_tag"].as_bool().is_none()
+        {
+            return Err(format!("1.21.1 face visibility definition is malformed for {name}").into());
+        }
+    }
+
     let render = assets.reload(&root)?;
+    let _visibility = models::load_visibility(&root, assets.registry)?;
     if render.sprite_layers.is_empty() {
         return Err("block models did not resolve any sprite layers".into());
     }
