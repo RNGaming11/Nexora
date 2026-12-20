@@ -43,7 +43,11 @@ def export_damage_tags(server_game_jar: Path, output: Path) -> int:
             tags[key] = raw
     if not tags:
         raise ValueError("The official 1.21.1 server jar contains no damage-type tags")
-    output.write_text(json.dumps(dict(sorted(tags.items())), separators=(",", ":")), encoding="utf-8")
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "damage-tags.json").write_text(
+        json.dumps(dict(sorted(tags.items())), separators=(",", ":")),
+        encoding="utf-8",
+    )
     return len(tags)
 
 
