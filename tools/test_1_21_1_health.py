@@ -58,6 +58,7 @@ class HealthResources1211Tests(unittest.TestCase):
             self.assertEqual(result["player_absorption_id"], 15)
 
             tags = json.loads((output / "damage-tags.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(tags), {"minecraft:bypasses_armor", "example:custom"})
             self.assertIn("minecraft:bypasses_armor", tags)
             self.assertIn("example:custom", tags)
 
