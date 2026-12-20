@@ -229,6 +229,7 @@ def main():
     )
     artifacts["cached_collision"] = collision_dir / "cached-collision.nbt"
     artifacts["occlusion"] = collision_dir / "occlusion.nbt"
+    artifacts["render_definitions"] = collision_dir / "render-definitions.json"
 
     movement_dir = directory / "movement"
     print("Backporting native movement coefficients to Minecraft 1.21.1", flush=True)
@@ -281,6 +282,7 @@ def main():
         artifacts["movement_properties"],
         landing_definitions,
         health_resources,
+        artifacts["render_definitions"],
     )
     # Publish only a complete generated bundle. Merge it into the launcher's resource
     # folder so sounds copied by the preceding Sounds step are retained.
