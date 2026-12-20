@@ -7,6 +7,8 @@ import java.util.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.nbt.*;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -205,9 +207,59 @@ public final class Vanilla1211CollisionExporter {
             }
         }
     }
+    private static String renderRule(Block block) throws Exception {
+        for (Class<?> type = block.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                type.getDeclaredMethod(
+                    "skipRendering", BlockState.class, BlockState.class, Direction.class
+                );
+                return switch (type.getSimpleName()) {
+                    case "Block", "BlockBehaviour" -> "never";
+                    case "HalfTransparentBlock", "PowderSnowBlock" -> "same_block";
+                    case "IronBarsBlock" -> "bars";
+                    case "LeavesBlock" -> "leaves";
+                    case "LiquidBlock" -> "liquid";
+                    case "MangroveRootsBlock" -> "mangrove_roots";
+                    default -> throw new AssertionError(
+                        "Unhandled skip-rendering owner " + type
+                    );
+                };
+            } catch (NoSuchMethodException ignored) {
+                // The override may be declared by a superclass.
+            }
+        }
+        throw new AssertionError("Missing skip-rendering method for " + block);
+    }
+
+    private static void writeRenderDefinitions(Path path) throws Exception {
+        var definitions = new TreeMap<String, Object>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            BlockState state = block.defaultBlockState();
+            var value = new TreeMap<String, Object>();
+            value.put("rule", renderRule(block));
+            value.put("can_occlude", state.canOcclude());
+            value.put("bars_tag", state.is(BlockTags.BARS));
+            value.put("default", Block.getId(state));
+            var stateIds = new ArrayList<Integer>();
+            for (BlockState possible : block.getStateDefinition().getPossibleStates()) {
+                stateIds.add(Block.getId(possible));
+            }
+            value.put("states", stateIds);
+            definitions.put(BuiltInRegistries.BLOCK.getKey(block).toString(), value);
+        }
+        if (definitions.isEmpty()) {
+            throw new IllegalStateException("Minecraft 1.21.1 block registry is empty");
+        }
+        Files.writeString(
+            path,
+            new GsonBuilder().serializeNulls().create().toJson(definitions)
+        );
+    }
+
     public static void main(String[] args) throws Exception {
         Path base = Path.of(args[0]);
         generate(base);
         write(occlusionDefinitions(), base.resolve("occlusion.nbt"));
+        writeRenderDefinitions(base.resolve("render-definitions.json"));
     }
 }
