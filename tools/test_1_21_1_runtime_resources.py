@@ -286,7 +286,7 @@ class RuntimeResources1211Tests(unittest.TestCase):
             self.assertTrue((output / "damage-catalog.json").is_file())
             self.assertTrue((output / "damage-tags.json").is_file())
             self.assertTrue((output / "items-report.json").is_file())
-            self.assertFalse((output / "items.json").exists())
+            self.assertEqual(json.loads((output / "items.json").read_text(encoding="utf-8")), {})
             self.assertTrue((output / "data/minecraft/worldgen/biome/plains.json").is_file())
 
 
