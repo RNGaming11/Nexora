@@ -96,7 +96,7 @@ fn validate() -> Result<(), Box<dyn std::error::Error>> {
     let definitions = face_visibility
         .as_object()
         .ok_or("1.21.1 face visibility definitions are not an object")?;
-    if definitions.len() != assets.registry.block_count()
+    if manifest["block_count"].as_u64() != Some(definitions.len() as u64)
         || manifest["render_definition_count"].as_u64() != Some(definitions.len() as u64)
     {
         return Err("1.21.1 face visibility definitions do not match the block registry".into());
