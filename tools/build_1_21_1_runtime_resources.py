@@ -187,6 +187,7 @@ def build(
     movement_properties: Path | None = None,
     landing_definitions: Path | None = None,
     health_resources: Path | None = None,
+    render_definitions: Path | None = None,
 ) -> dict:
     client_jar = client_jar.resolve()
     server_game_jar = server_game_jar.resolve()
@@ -291,6 +292,28 @@ def build(
             raise ValueError("1.21.1 collision and occlusion tables are incomplete")
         shutil.copyfile(cached_collision, stage / "cached-collision.nbt")
         shutil.copyfile(occlusion, stage / "occlusion.nbt")
+
+        if render_definitions is None or not render_definitions.is_file():
+            raise ValueError("official 1.21.1 block face visibility definitions are required for runtime resources")
+        face_visibility = json.loads(render_definitions.read_text(encoding="utf-8"))
+        allowed_rules = {"never", "same_block", "bars", "leaves", "liquid", "mangrove_roots"}
+        if not isinstance(face_visibility, dict) or set(face_visibility) != set(expected_blocks):
+            raise ValueError("1.21.1 face visibility definitions do not match the block registry")
+        for name, definition in face_visibility.items():
+            state_ids = definition.get("states") if isinstance(definition, dict) else None
+            if (
+                not isinstance(definition, dict)
+                or definition.get("rule") not in allowed_rules
+                or type(definition.get("can_occlude")) is not bool
+                or type(definition.get("bars_tag")) is not bool
+                or type(definition.get("default")) is not int
+                or not isinstance(state_ids, list)
+                or not state_ids
+                or any(type(state_id) is not int for state_id in state_ids)
+                or definition["default"] not in state_ids
+            ):
+                raise ValueError(f"1.21.1 face visibility definition is malformed for {name}")
+        shutil.copyfile(render_definitions, stage / "render-definitions.json")
 
         if attributes is None or not attributes.is_file():
             raise ValueError("official 1.21.1 entity attribute catalog is required for runtime resources")
@@ -428,6 +451,7 @@ def build(
             "entity_type_count": len(entity_facts),
             "collision_table_bytes": cached_collision.stat().st_size,
             "occlusion_table_bytes": occlusion.stat().st_size,
+            "render_definition_count": len(face_visibility),
             "attribute_definition_count": len(definitions),
             "attribute_entity_supplier_count": len(suppliers),
             "movement_properties_bytes": movement_properties.stat().st_size,
