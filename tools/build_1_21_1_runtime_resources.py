@@ -121,6 +121,10 @@ def install_items(reports: Path, root: Path) -> int:
             destination = root / "items-report.json"
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(report, destination)
+        # ItemRenderer always loads this file, even on versions predating
+        # component defaults. An empty map means "no component prototypes";
+        # it does not fabricate any item data.
+        write_json(root / "items.json", {})
         return 0
 
     items = {}
