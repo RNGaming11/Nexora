@@ -930,6 +930,8 @@ pub fn is_prepared(tag: &str) -> bool {
             "player-float-ids.json",
             "damage-catalog.json",
             "damage-tags.json",
+            "render-definitions.json",
+            "occlusion.nbt",
         ]
         .iter()
         .all(|name| root.join(name).is_file());
@@ -966,6 +968,8 @@ pub fn client_preflight(tag: &str) -> Result<(), String> {
         "player-float-ids.json",
         "damage-catalog.json",
         "damage-tags.json",
+        "render-definitions.json",
+        "occlusion.nbt",
     ] {
         let path = resource_root.join(name);
         if !path.is_file() {
