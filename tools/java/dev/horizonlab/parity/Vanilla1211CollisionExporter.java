@@ -1,5 +1,6 @@
 package dev.horizonlab.parity;
 
+import com.google.gson.GsonBuilder;
 import java.io.*;
 import java.lang.reflect.*;
 import java.nio.file.*;
@@ -8,7 +9,6 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.nbt.*;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -238,7 +238,10 @@ public final class Vanilla1211CollisionExporter {
             var value = new TreeMap<String, Object>();
             value.put("rule", renderRule(block));
             value.put("can_occlude", state.canOcclude());
-            value.put("bars_tag", state.is(BlockTags.BARS));
+            // Minecraft 1.21.1 predates the minecraft:bars block tag.
+            // Its equivalent set is the IronBarsBlock family (iron bars and
+            // stained-glass panes), which the later tag groups together.
+            value.put("bars_tag", block instanceof net.minecraft.world.level.block.IronBarsBlock);
             value.put("default", Block.getId(state));
             var stateIds = new ArrayList<Integer>();
             for (BlockState possible : block.getStateDefinition().getPossibleStates()) {
