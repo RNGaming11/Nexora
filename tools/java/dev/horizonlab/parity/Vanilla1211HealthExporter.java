@@ -78,8 +78,16 @@ public final class Vanilla1211HealthExporter {
                 }
                 String namespace = path.substring("data/".length(), marker);
                 String relative = path.substring(marker + "/damage_type/".length(), path.length() - ".json".length());
+                // A tag lives at data/<namespace>/tags/damage_type/<path>.json.
+                // Only direct registry definitions at data/<namespace>/damage_type/<path>.json
+                // belong in this catalog; ignore tag JSON instead of treating "tags"
+                // as part of the namespace and aborting preparation.
+                if (namespace.contains("/")) {
+                    continue;
+                }
                 if (namespace.isEmpty() || relative.isEmpty()
-                    || namespace.contains("/") || relative.startsWith("/") || relative.contains("../")) {
+                    || relative.startsWith("/") || relative.equals("..")
+                    || relative.startsWith("../") || relative.contains("/../")) {
                     throw new IllegalStateException("Invalid damage type resource path: " + path);
                 }
                 String id = namespace + ":" + relative;
